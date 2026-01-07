@@ -429,25 +429,30 @@ API配置: {...}
 ```
 
 **原因：**
-`video_url`参数应该是一个对象，而不是字符串。
+这个错误信息具有误导性。实际上，视频API的`video_url`参数应该是字符串，而不是对象。
+
+**正确格式（官方标准）：**
+```json
+{
+  "type": "video_url",
+  "video_url": "https://example.com/video.mp4"  // ✅ 正确：直接传字符串
+}
+```
 
 **错误格式：**
 ```json
 {
   "type": "video_url",
-  "video_url": "https://example.com/video.mp4"  // ❌ 错误：直接传字符串
-}
-```
-
-**正确格式：**
-```json
-{
-  "type": "video_url",
   "video_url": {
-    "url": "https://example.com/video.mp4"  // ✅ 正确：包装在对象中
+    "url": "https://example.com/video.mp4"  // ❌ 错误：不需要对象包装
   }
 }
 ```
+
+**重要说明：**
+- 视频API：`video_url`直接使用字符串
+- 图片API：`image_url`需要对象格式 `{url: "..."}`
+- 两者格式不同，请注意区分
 
 **解决方案：**
 系统已修复此问题，确保`video_url`参数格式正确。

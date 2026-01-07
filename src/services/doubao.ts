@@ -56,9 +56,7 @@ export async function detectVideoDefects(
         content: [
           {
             type: 'video_url',
-            video_url: {
-              url: videoUrl
-            }
+            video_url: videoUrl  // 直接使用字符串，不是对象
           },
           {
             type: 'text',
@@ -96,7 +94,7 @@ export async function detectVideoDefects(
     ],
     temperature: 0.1,
     max_tokens: 4000,
-    stream: false
+    stream: true  // 使用流式输出
   };
 
   console.log('=== 请求报文 ===');
@@ -150,11 +148,54 @@ export async function detectVideoDefects(
       throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
     }
 
-    const data = await response.json();
-    apiLog.responseBody = data;
+    // 处理流式响应
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let fullContent = '';
+
+    if (reader) {
+      console.log('开始读取流式响应...');
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        
+        if (done) {
+          console.log('流式响应读取完成');
+          break;
+        }
+        
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n');
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            
+            if (data === '[DONE]') {
+              console.log('收到结束标记');
+              continue;
+            }
+            
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content || '';
+              fullContent += content;
+            } catch (e) {
+              // 忽略解析错误
+            }
+          }
+        }
+      }
+    }
+
+    console.log('=== 完整响应内容 ===');
+    console.log(fullContent);
     
-    console.log('=== 响应报文 ===');
-    console.log(JSON.stringify(data, null, 2));
+    // 构造响应体用于日志
+    apiLog.responseBody = {
+      content: fullContent,
+      stream: true
+    };
     
     // 调用日志回调
     if (onLog) {
@@ -162,25 +203,24 @@ export async function detectVideoDefects(
     }
     
     // 解析返回的内容
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) {
+    if (!fullContent) {
       console.error('API返回内容为空');
       throw new Error('API返回内容为空');
     }
 
     console.log('=== API返回内容 ===');
-    console.log(content);
+    console.log(fullContent);
 
     // 尝试从返回内容中提取JSON
     let parsedResult;
     try {
       // 如果返回的是纯JSON
-      parsedResult = JSON.parse(content);
+      parsedResult = JSON.parse(fullContent);
       console.log('成功解析JSON格式响应');
     } catch {
       // 如果返回的是包含JSON的文本，尝试提取
       console.log('尝试从文本中提取JSON...');
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      const jsonMatch = fullContent.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         parsedResult = JSON.parse(jsonMatch[0]);
         console.log('成功从文本中提取JSON');

@@ -1,8 +1,8 @@
 # 豆包API快速参考
 
-## 正确的API调用格式
+## 正确的API调用格式（官方标准）
 
-### 视频检测（参考官方格式）
+### 视频检测（流式输出）
 
 ```bash
 curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
@@ -16,9 +16,7 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
         "content": [
           {
             "type": "video_url",
-            "video_url": {
-              "url": "https://example.com/video.mp4"
-            }
+            "video_url": "https://example.com/video.mp4"
           },
           {
             "type": "text",
@@ -29,7 +27,7 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
     ],
     "temperature": 0.1,
     "max_tokens": 4000,
-    "stream": false
+    "stream": true
   }'
 ```
 
@@ -43,9 +41,7 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
       "content": [
         {
           "type": "video_url",
-          "video_url": {
-            "url": "https://example.com/video.mp4"
-          }
+          "video_url": "https://example.com/video.mp4"
         },
         {
           "type": "text",
@@ -56,7 +52,7 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
   ],
   "temperature": 0.1,
   "max_tokens": 4000,
-  "stream": false
+  "stream": true
 }
 ```
 
@@ -117,35 +113,52 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
 
 ## 关键要点
 
-### ✅ 正确格式
+### ✅ 正确格式（官方标准）
 
 ```javascript
-// 视频URL - 必须是对象
+// 视频URL - 直接使用字符串
 {
   type: 'video_url',
-  video_url: {
-    url: 'https://...'  // ✅ 正确
-  }
+  video_url: 'https://...'  // ✅ 正确：直接传字符串
 }
 
-// 图片URL - 必须是对象
+// 图片URL - 使用对象格式
 {
   type: 'image_url',
   image_url: {
-    url: 'https://...'  // ✅ 正确
+    url: 'https://...'  // ✅ 正确：图片使用对象
   }
+}
+
+// 流式输出
+{
+  stream: true  // ✅ 推荐：使用流式输出获得更快响应
 }
 ```
 
 ### ❌ 错误格式
 
 ```javascript
-// 直接传字符串 - 会导致400错误
+// 视频URL使用对象 - 错误
 {
   type: 'video_url',
-  video_url: 'https://...'  // ❌ 错误
+  video_url: {
+    url: 'https://...'  // ❌ 错误：视频不需要对象包装
+  }
+}
+
+// 非流式输出 - 不推荐
+{
+  stream: false  // ⚠️ 不推荐：响应较慢
 }
 ```
+
+### 重要说明
+
+1. **视频URL格式**：直接传字符串，不需要对象包装
+2. **图片URL格式**：需要对象包装 `{url: "..."}`
+3. **流式输出**：推荐使用 `stream: true` 获得更快的响应速度
+4. **响应处理**：流式输出需要逐块读取 `data:` 开头的行
 
 ## 环境变量配置
 
