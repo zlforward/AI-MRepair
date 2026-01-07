@@ -3,7 +3,8 @@ import { useDropzone } from 'react-dropzone';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Upload, FileVideo, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Upload, FileVideo, X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { createVideo } from '@/db/api';
 import { supabase } from '@/db/supabase';
 import { cn } from '@/lib/utils';
@@ -12,18 +13,98 @@ interface VideoUploaderProps {
   onUploadSuccess?: (videoId: string) => void;
 }
 
+// 视频限制常量（豆包1.8平台建议）
+const VIDEO_LIMITS = {
+  MAX_DURATION: 5 * 60, // 5分钟（秒）
+  MAX_SIZE: 2 * 1024 * 1024 * 1024, // 2GB（字节）
+  MAX_WIDTH: 1920, // 1080P宽度
+  MAX_HEIGHT: 1080, // 1080P高度
+  RECOMMENDED_FORMATS: ['mp4', 'mov', 'avi', 'mkv'],
+  RECOMMENDED_CODECS: ['H.264', 'H.265']
+};
+
+interface VideoValidation {
+  isValid: boolean;
+  warnings: string[];
+  errors: string[];
+}
+
 export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadComplete, setUploadComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [validation, setValidation] = useState<VideoValidation | null>(null);
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
+  // 验证视频文件
+  const validateVideo = async (videoFile: File): Promise<VideoValidation> => {
+    const warnings: string[] = [];
+    const errors: string[] = [];
+
+    // 检查文件大小
+    if (videoFile.size > VIDEO_LIMITS.MAX_SIZE) {
+      errors.push(`视频体积超过2GB限制（当前：${(videoFile.size / 1024 / 1024 / 1024).toFixed(2)}GB），建议压缩后上传`);
+    } else if (videoFile.size > VIDEO_LIMITS.MAX_SIZE * 0.8) {
+      warnings.push(`视频体积较大（${(videoFile.size / 1024 / 1024 / 1024).toFixed(2)}GB），接近2GB限制，可能影响处理速度`);
+    }
+
+    // 检查文件格式
+    const fileExt = videoFile.name.split('.').pop()?.toLowerCase();
+    if (fileExt && !VIDEO_LIMITS.RECOMMENDED_FORMATS.includes(fileExt)) {
+      warnings.push(`视频格式为${fileExt}，推荐使用MP4格式以获得最佳兼容性`);
+    }
+
+    // 使用video元素检查视频属性
+    return new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      
+      video.onloadedmetadata = () => {
+        // 检查时长
+        if (video.duration > VIDEO_LIMITS.MAX_DURATION) {
+          errors.push(`视频时长超过5分钟限制（当前：${Math.floor(video.duration / 60)}分${Math.floor(video.duration % 60)}秒），建议剪辑后上传`);
+        } else if (video.duration > VIDEO_LIMITS.MAX_DURATION * 0.8) {
+          warnings.push(`视频时长较长（${Math.floor(video.duration / 60)}分${Math.floor(video.duration % 60)}秒），接近5分钟限制`);
+        }
+
+        // 检查分辨率
+        if (video.videoWidth > VIDEO_LIMITS.MAX_WIDTH || video.videoHeight > VIDEO_LIMITS.MAX_HEIGHT) {
+          warnings.push(`视频分辨率为${video.videoWidth}×${video.videoHeight}，超过1080P，建议压缩至1920×1080以提升处理速度`);
+        }
+
+        URL.revokeObjectURL(video.src);
+        resolve({
+          isValid: errors.length === 0,
+          warnings,
+          errors
+        });
+      };
+
+      video.onerror = () => {
+        URL.revokeObjectURL(video.src);
+        warnings.push('无法读取视频元数据，将尝试上传');
+        resolve({
+          isValid: errors.length === 0,
+          warnings,
+          errors
+        });
+      };
+
+      video.src = URL.createObjectURL(videoFile);
+    });
+  };
+
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
-      setFile(acceptedFiles[0]);
+      const selectedFile = acceptedFiles[0];
+      setFile(selectedFile);
       setUploadComplete(false);
       setError(null);
+      
+      // 验证视频
+      const validationResult = await validateVideo(selectedFile);
+      setValidation(validationResult);
     }
   }, []);
 
@@ -113,10 +194,31 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
     setProgress(0);
     setUploadComplete(false);
     setError(null);
+    setValidation(null);
   };
 
   return (
     <div className="space-y-4">
+      {/* 平台限制提示 */}
+      <Alert className="bg-muted/50 border-muted">
+        <Info className="h-4 w-4" />
+        <AlertDescription className="text-sm">
+          <div className="font-medium mb-1">豆包1.8平台处理建议</div>
+          <div className="text-muted-foreground space-y-1">
+            <div>• 视频时长：≤5分钟</div>
+            <div>• 视频体积：≤2GB</div>
+            <div>• 视频分辨率：≤1080P（1920×1080）</div>
+            <div>• 编码格式：H.264/H.265的MP4</div>
+          </div>
+          <div className="mt-2 text-xs text-muted-foreground">
+            超出限制可能导致处理超时或失败。可使用FFmpeg压缩：
+            <code className="block mt-1 p-2 bg-background rounded text-xs">
+              ffmpeg -i 原视频.mp4 -vf "scale=1920:-1" -b:v 2M -c:v libx264 -preset fast -c:a aac 输出.mp4
+            </code>
+          </div>
+        </AlertDescription>
+      </Alert>
+
       {!file ? (
         <div
           {...getRootProps()}
@@ -171,6 +273,51 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
                 )}
               </div>
 
+              {/* 验证结果 */}
+              {validation && (
+                <div className="space-y-2">
+                  {/* 错误信息 */}
+                  {validation.errors.length > 0 && (
+                    <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>
+                        <div className="font-medium mb-1">视频不符合平台限制</div>
+                        <ul className="list-disc list-inside space-y-1 text-sm">
+                          {validation.errors.map((err, idx) => (
+                            <li key={idx}>{err}</li>
+                          ))}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  
+                  {/* 警告信息 */}
+                  {validation.warnings.length > 0 && (
+                    <Alert className="border-yellow-500/50 bg-yellow-500/10">
+                      <AlertCircle className="h-4 w-4 text-yellow-600" />
+                      <AlertDescription>
+                        <div className="font-medium mb-1 text-yellow-600">建议优化</div>
+                        <ul className="list-disc list-inside space-y-1 text-sm text-yellow-600">
+                          {validation.warnings.map((warn, idx) => (
+                            <li key={idx}>{warn}</li>
+                          ))}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  
+                  {/* 验证通过 */}
+                  {validation.isValid && validation.warnings.length === 0 && (
+                    <Alert className="border-green-500/50 bg-green-500/10">
+                      <CheckCircle2 className="h-4 w-4 text-green-600" />
+                      <AlertDescription className="text-green-600">
+                        视频符合平台处理要求，可以上传
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+
               {/* 上传进度 */}
               {uploading && (
                 <div className="space-y-2">
@@ -208,9 +355,15 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
 
               {/* 上传按钮 */}
               {!uploading && !uploadComplete && !error && (
-                <Button onClick={handleUpload} className="w-full gap-2">
+                <Button 
+                  onClick={handleUpload} 
+                  className="w-full gap-2"
+                  disabled={validation?.errors && validation.errors.length > 0}
+                >
                   <Upload className="w-4 h-4" />
-                  上传到云端
+                  {validation?.errors && validation.errors.length > 0 
+                    ? '视频不符合要求，无法上传' 
+                    : '上传到云端'}
                 </Button>
               )}
 
