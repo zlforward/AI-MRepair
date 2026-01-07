@@ -1,15 +1,15 @@
-// 视频预处理组件 - 自动处理不符合要求的视频
-import { useState, useRef, useEffect } from 'react';
-import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile, toBlobURL } from '@ffmpeg/util';
+// 视频预处理组件 - 自动处理不符合要求的视频（优化版：懒加载FFmpeg）
+import { useState, useEffect } from 'react';
+import { fetchFile } from '@ffmpeg/util';
+import FFmpegManager from '@/utils/ffmpeg';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { 
-  AlertTriangle, CheckCircle2, Loader2, Scissors, 
-  Maximize2, FileVideo, Play, X 
+  AlertTriangle, CheckCircle2, Loader2, 
+  FileVideo, Play, X 
 } from 'lucide-react';
 
 interface VideoInfo {
@@ -30,43 +30,14 @@ interface VideoProcessorProps {
 export default function VideoProcessor({ file, onProcessed, onCancel }: VideoProcessorProps) {
   const [videoInfo, setVideoInfo] = useState<VideoInfo | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [loadingFFmpeg, setLoadingFFmpeg] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState('');
-  const [loaded, setLoaded] = useState(false);
-  const ffmpegRef = useRef(new FFmpeg());
+  const ffmpegManager = FFmpegManager.getInstance();
 
   useEffect(() => {
-    loadFFmpeg();
-  }, []);
-
-  useEffect(() => {
-    if (loaded) {
-      analyzeVideo();
-    }
-  }, [loaded, file]);
-
-  const loadFFmpeg = async () => {
-    const ffmpeg = ffmpegRef.current;
-    
-    ffmpeg.on('log', ({ message }) => {
-      console.log('[FFmpeg]', message);
-    });
-
-    ffmpeg.on('progress', ({ progress: p }) => {
-      setProgress(Math.round(p * 100));
-    });
-
-    try {
-      const baseURL = 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-      });
-      setLoaded(true);
-    } catch (error) {
-      console.error('FFmpeg加载失败:', error);
-    }
-  };
+    analyzeVideo();
+  }, [file]);
 
   const analyzeVideo = async () => {
     setCurrentStep('分析视频信息...');
@@ -115,19 +86,33 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
       };
 
       setVideoInfo(info);
+      setCurrentStep('');
       URL.revokeObjectURL(url);
     };
   };
 
   const processVideo = async () => {
-    if (!videoInfo || !loaded) return;
+    if (!videoInfo) return;
 
     setProcessing(true);
     setProgress(0);
 
-    const ffmpeg = ffmpegRef.current;
-
     try {
+      // 懒加载FFmpeg（只在需要处理时才加载）
+      if (!ffmpegManager.isLoaded()) {
+        setLoadingFFmpeg(true);
+        setCurrentStep('正在加载视频处理引擎...');
+        setProgress(0);
+      }
+
+      const ffmpeg = await ffmpegManager.getFFmpeg();
+      setLoadingFFmpeg(false);
+
+      // 设置进度监听
+      ffmpeg.on('progress', ({ progress: p }) => {
+        setProgress(Math.round(p * 100));
+      });
+
       // 写入输入文件
       setCurrentStep('加载视频文件...');
       await ffmpeg.writeFile('input.mp4', await fetchFile(file));
@@ -203,6 +188,7 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
       console.error('视频处理失败:', error);
       setCurrentStep('处理失败，请重试');
       setProcessing(false);
+      setLoadingFFmpeg(false);
     }
   };
 
@@ -212,19 +198,7 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
     }
   };
 
-  if (!loaded) {
-    return (
-      <Card className="border-white/10 bg-white/5 backdrop-blur">
-        <CardContent className="pt-6">
-          <div className="text-center space-y-4">
-            <Loader2 className="w-12 h-12 mx-auto animate-spin text-primary" />
-            <p className="text-gray-400">正在加载视频处理引擎...</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
+  // 分析中
   if (!videoInfo) {
     return (
       <Card className="border-white/10 bg-white/5 backdrop-blur">
@@ -322,7 +296,11 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
             <Progress value={progress} className="h-2" />
             <div className="flex items-center gap-2 text-xs text-gray-400">
               <Loader2 className="w-3 h-3 animate-spin" />
-              <span>正在处理，请稍候...</span>
+              {loadingFFmpeg ? (
+                <span>首次使用需要加载处理引擎（约30MB），请稍候...</span>
+              ) : (
+                <span>正在处理，请稍候...</span>
+              )}
             </div>
           </div>
         )}
