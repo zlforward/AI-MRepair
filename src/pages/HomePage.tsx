@@ -18,7 +18,7 @@ export default function HomePage() {
 
   const handleStartDetection = () => {
     if (uploadedVideoId) {
-      navigate(`/detection-progress?videoId=${uploadedVideoId}`);
+      navigate(`/detection?videoId=${uploadedVideoId}`);
     }
   };
 
