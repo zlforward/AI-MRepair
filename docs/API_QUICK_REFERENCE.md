@@ -16,7 +16,9 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
         "content": [
           {
             "type": "video_url",
-            "video_url": "https://example.com/video.mp4"
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
           },
           {
             "type": "text",
@@ -41,7 +43,9 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
       "content": [
         {
           "type": "video_url",
-          "video_url": "https://example.com/video.mp4"
+          "video_url": {
+            "url": "https://example.com/video.mp4"
+          }
         },
         {
           "type": "text",
@@ -116,17 +120,19 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
 ### ✅ 正确格式（官方标准）
 
 ```javascript
-// 视频URL - 直接使用字符串
+// 视频URL - 使用对象格式
 {
   type: 'video_url',
-  video_url: 'https://...'  // ✅ 正确：直接传字符串
+  video_url: {
+    url: 'https://...'  // ✅ 正确：对象包装
+  }
 }
 
 // 图片URL - 使用对象格式
 {
   type: 'image_url',
   image_url: {
-    url: 'https://...'  // ✅ 正确：图片使用对象
+    url: 'https://...'  // ✅ 正确：对象包装
   }
 }
 
@@ -139,12 +145,10 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
 ### ❌ 错误格式
 
 ```javascript
-// 视频URL使用对象 - 错误
+// 视频URL直接使用字符串 - 错误
 {
   type: 'video_url',
-  video_url: {
-    url: 'https://...'  // ❌ 错误：视频不需要对象包装
-  }
+  video_url: 'https://...'  // ❌ 错误：需要对象包装
 }
 
 // 非流式输出 - 不推荐
@@ -155,8 +159,8 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
 
 ### 重要说明
 
-1. **视频URL格式**：直接传字符串，不需要对象包装
-2. **图片URL格式**：需要对象包装 `{url: "..."}`
+1. **视频URL格式**：必须使用对象格式 `{url: "..."}`
+2. **图片URL格式**：必须使用对象格式 `{url: "..."}`
 3. **流式输出**：推荐使用 `stream: true` 获得更快的响应速度
 4. **响应处理**：流式输出需要逐块读取 `data:` 开头的行
 

@@ -59,7 +59,9 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
         "content": [
           {
             "type": "video_url",
-            "video_url": "https://your-domain.com/your-video.mp4"
+            "video_url": {
+              "url": "https://your-domain.com/your-video.mp4"
+            }
           },
           {
             "type": "text",
@@ -76,7 +78,7 @@ curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
 
 **格式说明：**
 - `content`是数组，包含`video_url`和`text`两个元素
-- `video_url`直接使用字符串，不需要对象包装（与图片API不同）
+- `video_url`必须是对象格式：`{url: "..."}`
 - `stream: true` 使用流式输出，获得更快的响应速度
 - 流式响应格式：`data: {...}\n` 每行一个JSON对象
 
@@ -123,7 +125,9 @@ export async function detectVideoDefects(videoUrl: string) {
           content: [
             {
               type: 'video_url',
-              video_url: videoUrl  // 注意：直接使用字符串
+              video_url: {
+                url: videoUrl  // 注意：video_url是对象，包含url字段
+              }
             },
             {
               type: 'text',

@@ -56,7 +56,9 @@ export async function detectVideoDefects(
         content: [
           {
             type: 'video_url',
-            video_url: videoUrl  // 直接使用字符串，不是对象
+            video_url: {
+              url: videoUrl  // 注意：video_url是对象，包含url字段
+            }
           },
           {
             type: 'text',
