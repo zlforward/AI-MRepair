@@ -18,6 +18,7 @@ import { createVideo, createDetectionResult, getVideoById, getDetectionResultsBy
 import { supabase } from '@/db/supabase';
 import { detectVideoDefects, type DoubaoApiLog } from '@/services/doubao';
 import FrameExtractor from '@/components/video/FrameExtractor';
+import VideoProcessor from '@/components/video/VideoProcessor';
 import Logo from '@/components/ui/Logo';
 import { cn } from '@/lib/utils';
 import type { Video } from '@/types/types';
@@ -65,6 +66,8 @@ export default function AgentPage() {
   const [apiLogs, setApiLogs] = useState<DoubaoApiLog[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const [historyVideos, setHistoryVideos] = useState<Video[]>([]);
+  const [showProcessor, setShowProcessor] = useState(false);
+  const [processingFile, setProcessingFile] = useState<File | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // 加载历史记录
@@ -88,6 +91,8 @@ export default function AgentPage() {
     setVideoId('');
     setDefectFrames([]);
     setApiLogs([]);
+    setShowProcessor(false);
+    setProcessingFile(null);
   };
 
   // 加载历史项目
@@ -114,14 +119,23 @@ export default function AgentPage() {
     if (acceptedFiles.length === 0) return;
     
     const file = acceptedFiles[0];
-    setVideoFile(file);
+    
+    // 显示视频处理器
+    setProcessingFile(file);
+    setShowProcessor(true);
+  };
+
+  // 视频处理完成后上传
+  const handleVideoProcessed = async (processedFile: File, videoInfo: any) => {
+    setShowProcessor(false);
+    setVideoFile(processedFile);
     
     updateStep('upload', 'processing', 0);
     
     try {
       // 上传到Supabase Storage
       const timestamp = Date.now();
-      const fileExt = file.name.split('.').pop();
+      const fileExt = processedFile.name.split('.').pop();
       const fileName = `${timestamp}_${Math.random().toString(36).substring(7)}.${fileExt}`;
       const filePath = `videos/${fileName}`;
 
@@ -129,7 +143,7 @@ export default function AgentPage() {
 
       const { error: uploadError } = await supabase.storage
         .from('videos')
-        .upload(filePath, file, {
+        .upload(filePath, processedFile, {
           cacheControl: '3600',
           upsert: false
         });
@@ -150,11 +164,11 @@ export default function AgentPage() {
 
       // 创建视频记录
       const video = await createVideo({
-        filename: file.name,
-        file_size: file.size,
+        filename: processedFile.name,
+        file_size: processedFile.size,
         format: fileExt || 'mp4',
-        duration: 0,
-        resolution: '1920x1080',
+        duration: videoInfo.duration || 0,
+        resolution: `${videoInfo.width}x${videoInfo.height}`,
         frame_rate: 25,
         upload_status: 'completed',
         storage_path: urlData.publicUrl
@@ -166,9 +180,16 @@ export default function AgentPage() {
 
       updateStep('upload', 'completed', 100, '上传完成');
       setCurrentStepIndex(1);
+      loadHistory(); // 刷新历史记录
     } catch (err) {
       updateStep('upload', 'error', 0, err instanceof Error ? err.message : '上传失败');
     }
+  };
+
+  // 取消视频处理
+  const handleCancelProcessing = () => {
+    setShowProcessor(false);
+    setProcessingFile(null);
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -533,7 +554,7 @@ export default function AgentPage() {
           {/* 右侧：主工作区 */}
           <div className="xl:col-span-7 space-y-6">
             {/* 步骤1：上传视频 */}
-            {currentStepIndex === 0 && (
+            {currentStepIndex === 0 && !showProcessor && (
               <Card className="border-white/10 bg-white/5 backdrop-blur">
                 <CardContent className="pt-6">
                   <div
@@ -563,6 +584,15 @@ export default function AgentPage() {
                   </div>
                 </CardContent>
               </Card>
+            )}
+
+            {/* 视频预处理 */}
+            {showProcessor && processingFile && (
+              <VideoProcessor 
+                file={processingFile}
+                onProcessed={handleVideoProcessed}
+                onCancel={handleCancelProcessing}
+              />
             )}
 
             {/* 步骤2：AI检测 */}
