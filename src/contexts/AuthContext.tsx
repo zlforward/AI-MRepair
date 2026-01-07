@@ -1,7 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { supabase } from '@/db/supabase';
 import type { User } from '@supabase/supabase-js';
-import type { Profile } from '@/types/types';
+
+// 定义 Profile 类型（如果需要用户配置文件功能）
+interface Profile {
+  id: string;
+  username?: string;
+  avatar_url?: string;
+  created_at?: string;
+}
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
