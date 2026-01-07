@@ -323,45 +323,52 @@ export default function AgentPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="min-h-screen bg-[#0a0e1a]">
+      {/* 动态背景 */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-tech-cyan/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+        <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-tech-green/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+      </div>
+
       {/* 顶部标题栏 */}
-      <div className="border-b border-border/50 bg-card/30 backdrop-blur-xl sticky top-0 z-50">
+      <div className="relative z-10 border-b border-white/5 bg-[#0f1419]/80 backdrop-blur-xl sticky top-0">
         <div className="container mx-auto px-4 xl:px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 cursor-pointer" onClick={handleReset}>
-              <Logo size={48} animated />
+              <Logo size={40} animated />
               <div>
-                <h1 className="text-xl font-bold gradient-text">影视AI修复大师</h1>
-                <p className="text-xs text-muted-foreground">CineAI Repair · 豆包1.8驱动</p>
+                <h1 className="text-lg font-bold gradient-text">影视AI修复大师</h1>
+                <p className="text-xs text-gray-400">CineAI Repair · 豆包1.8驱动</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <Button 
-                variant="outline" 
+                variant="ghost" 
                 size="sm" 
                 onClick={handleReset}
-                className="gap-2"
+                className="gap-2 text-gray-300 hover:text-white hover:bg-white/5"
               >
                 <Home className="w-4 h-4" />
                 <span className="hidden xl:inline">返回首页</span>
               </Button>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="ghost" size="sm" className="gap-2 text-gray-300 hover:text-white hover:bg-white/5">
                     <History className="w-4 h-4" />
                     <span className="hidden xl:inline">历史记录</span>
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="w-full xl:w-[400px] overflow-y-auto">
+                <SheetContent className="w-full xl:w-[400px] overflow-y-auto bg-[#0f1419] border-white/10">
                   <SheetHeader>
-                    <SheetTitle className="flex items-center gap-2">
+                    <SheetTitle className="flex items-center gap-2 text-white">
                       <History className="w-5 h-5" />
                       历史记录
                     </SheetTitle>
                   </SheetHeader>
                   <div className="mt-6 space-y-3">
                     {historyVideos.length === 0 ? (
-                      <div className="text-center py-8 text-muted-foreground">
+                      <div className="text-center py-8 text-gray-400">
                         <FileVideo className="w-12 h-12 mx-auto mb-2 opacity-50" />
                         <p>暂无历史记录</p>
                       </div>
@@ -369,25 +376,25 @@ export default function AgentPage() {
                       historyVideos.map((video) => (
                         <Card 
                           key={video.id}
-                          className="cursor-pointer hover:border-primary transition-colors"
+                          className="cursor-pointer hover:border-primary transition-colors bg-white/5 border-white/10"
                           onClick={() => handleLoadHistory(video)}
                         >
                           <CardContent className="p-4">
                             <div className="flex items-start gap-3">
-                              <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center shrink-0">
+                              <div className="w-10 h-10 rounded bg-primary/20 flex items-center justify-center shrink-0">
                                 <FileVideo className="w-5 h-5 text-primary" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-medium truncate">{video.filename}</p>
-                                <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                <p className="font-medium truncate text-white">{video.filename}</p>
+                                <div className="flex items-center gap-2 mt-1 text-xs text-gray-400">
                                   <Clock className="w-3 h-3" />
                                   {new Date(video.created_at).toLocaleDateString('zh-CN')}
                                 </div>
                                 <div className="flex items-center gap-2 mt-1">
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-xs border-white/20 text-gray-300">
                                     {video.resolution}
                                   </Badge>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge variant="outline" className="text-xs border-white/20 text-gray-300">
                                     {video.duration?.toFixed(0)}s
                                   </Badge>
                                 </div>
@@ -401,10 +408,10 @@ export default function AgentPage() {
                 </SheetContent>
               </Sheet>
               <Button 
-                variant="outline" 
+                variant="ghost" 
                 size="sm" 
                 onClick={() => setShowLogs(!showLogs)}
-                className="gap-2"
+                className="gap-2 text-gray-300 hover:text-white hover:bg-white/5"
               >
                 <Terminal className="w-4 h-4" />
                 <span className="hidden xl:inline">{showLogs ? '隐藏' : '显示'}日志</span>
@@ -414,13 +421,19 @@ export default function AgentPage() {
         </div>
       </div>
 
-      <div className="container mx-auto p-4 xl:p-6">
+      <div className="relative z-10 container mx-auto p-4 xl:p-6">
+        {/* 页面标题 */}
+        <div className="mb-8">
+          <h2 className="text-2xl xl:text-3xl font-bold text-white mb-2">智能检测与修复演示</h2>
+          <p className="text-gray-400">基于豆包1.8物理世界理解能力，自动识别并修复穿帮镜头</p>
+        </div>
+
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
           {/* 左侧：流程步骤 */}
-          <div className="xl:col-span-3 space-y-4">
-            <Card className="border-primary/20 bg-card/50 backdrop-blur">
+          <div className="xl:col-span-5 space-y-4">
+            <Card className="border-white/10 bg-white/5 backdrop-blur">
               <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
+                <CardTitle className="text-base flex items-center gap-2 text-white">
                   <Zap className="w-4 h-4 text-primary" />
                   处理流程
                 </CardTitle>
@@ -437,38 +450,43 @@ export default function AgentPage() {
                     <div 
                       key={step.id}
                       className={cn(
-                        'p-3 rounded-lg border transition-all',
-                        isActive && 'border-primary bg-primary/5',
-                        isCompleted && 'border-green-500/50 bg-green-500/5',
-                        isError && 'border-red-500/50 bg-red-500/5',
-                        !isActive && !isCompleted && !isError && 'border-border bg-muted/30'
+                        'p-4 rounded-xl border-2 transition-all relative overflow-hidden',
+                        isActive && 'border-primary bg-primary/10',
+                        isCompleted && 'border-green-500/50 bg-green-500/10',
+                        isError && 'border-red-500/50 bg-red-500/10',
+                        !isActive && !isCompleted && !isError && 'border-white/10 bg-white/5'
                       )}
                     >
-                      <div className="flex items-start gap-3">
+                      {/* 背景光效 */}
+                      {isActive && (
+                        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-transparent animate-pulse" />
+                      )}
+                      
+                      <div className="relative flex items-start gap-4">
                         <div className={cn(
-                          'w-8 h-8 rounded-full flex items-center justify-center shrink-0',
-                          isActive && 'bg-primary/20',
-                          isCompleted && 'bg-green-500/20',
-                          isError && 'bg-red-500/20',
-                          !isActive && !isCompleted && !isError && 'bg-muted'
+                          'w-12 h-12 rounded-full flex items-center justify-center shrink-0 text-xl font-bold',
+                          isActive && 'bg-primary text-white',
+                          isCompleted && 'bg-green-500 text-white',
+                          isError && 'bg-red-500 text-white',
+                          !isActive && !isCompleted && !isError && 'bg-white/10 text-gray-400'
                         )}>
                           {isCompleted ? (
-                            <CheckCircle2 className="w-4 h-4 text-green-600" />
+                            <CheckCircle2 className="w-6 h-6" />
                           ) : isError ? (
-                            <AlertCircle className="w-4 h-4 text-red-600" />
-                          ) : isProcessing ? (
-                            <Icon className="w-4 h-4 text-primary animate-pulse" />
+                            <AlertCircle className="w-6 h-6" />
                           ) : (
-                            <Icon className="w-4 h-4 text-muted-foreground" />
+                            <span>{index + 1}</span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium">{step.title}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                          <p className="text-base font-semibold text-white mb-1">{step.title}</p>
+                          <p className="text-sm text-gray-400 line-clamp-2">
                             {step.description}
                           </p>
                           {isProcessing && step.progress !== undefined && (
-                            <Progress value={step.progress} className="h-1 mt-2" />
+                            <div className="mt-3">
+                              <Progress value={step.progress} className="h-2" />
+                            </div>
                           )}
                         </div>
                       </div>
@@ -480,9 +498,9 @@ export default function AgentPage() {
 
             {/* API日志 */}
             {showLogs && apiLogs.length > 0 && (
-              <Card className="border-tech-cyan/20 bg-card/50 backdrop-blur">
+              <Card className="border-tech-cyan/20 bg-white/5 backdrop-blur">
                 <CardHeader>
-                  <CardTitle className="text-base flex items-center gap-2">
+                  <CardTitle className="text-base flex items-center gap-2 text-white">
                     <Terminal className="w-4 h-4 text-tech-cyan" />
                     API调用日志
                   </CardTitle>
@@ -491,17 +509,17 @@ export default function AgentPage() {
                   <ScrollArea className="h-64">
                     <div className="space-y-2 text-xs font-mono">
                       {apiLogs.map((log, idx) => (
-                        <div key={idx} className="p-2 rounded bg-muted/50">
+                        <div key={idx} className="p-2 rounded bg-white/5 border border-white/10">
                           <div className="flex items-center gap-2 mb-1">
-                            <Badge variant="outline" className="text-xs">{log.requestTime}</Badge>
+                            <Badge variant="outline" className="text-xs border-white/20 text-gray-300">{log.requestTime}</Badge>
                             {log.status && (
-                              <Badge className={log.status === 200 ? 'bg-green-500/20' : 'bg-red-500/20'}>
+                              <Badge className={log.status === 200 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}>
                                 {log.status}
                               </Badge>
                             )}
                           </div>
                           {log.error && (
-                            <p className="text-red-500">{log.error}</p>
+                            <p className="text-red-400">{log.error}</p>
                           )}
                         </div>
                       ))}
@@ -513,31 +531,31 @@ export default function AgentPage() {
           </div>
 
           {/* 右侧：主工作区 */}
-          <div className="xl:col-span-9 space-y-6">
+          <div className="xl:col-span-7 space-y-6">
             {/* 步骤1：上传视频 */}
             {currentStepIndex === 0 && (
-              <Card className="border-primary/20 bg-card/50 backdrop-blur card-glow">
+              <Card className="border-white/10 bg-white/5 backdrop-blur">
                 <CardContent className="pt-6">
                   <div
                     {...getRootProps()}
                     className={cn(
-                      'border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-all',
-                      isDragActive ? 'border-primary bg-primary/10' : 'border-border hover:border-primary hover:bg-accent/50'
+                      'border-2 border-dashed rounded-2xl p-16 text-center cursor-pointer transition-all',
+                      isDragActive ? 'border-primary bg-primary/10' : 'border-white/20 hover:border-primary hover:bg-white/5'
                     )}
                   >
                     <input {...getInputProps()} />
-                    <div className="flex flex-col items-center gap-4">
-                      <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary via-tech-cyan to-tech-green flex items-center justify-center">
-                        <Upload className="w-10 h-10 text-white" />
+                    <div className="flex flex-col items-center gap-6">
+                      <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary via-tech-cyan to-tech-green flex items-center justify-center">
+                        <Upload className="w-12 h-12 text-white" />
                       </div>
                       <div>
-                        <p className="text-xl font-semibold gradient-text mb-2">
+                        <p className="text-2xl font-semibold gradient-text mb-3">
                           {isDragActive ? '释放以上传文件' : '拖拽视频文件到此处'}
                         </p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-base text-gray-300 mb-2">
                           或点击选择文件，支持 MP4、MOV、AVI、MKV 格式
                         </p>
-                        <p className="text-xs text-muted-foreground mt-2">
+                        <p className="text-sm text-gray-400">
                           建议：≤5分钟、≤2GB、≤1080P
                         </p>
                       </div>
@@ -549,15 +567,15 @@ export default function AgentPage() {
 
             {/* 步骤2：AI检测 */}
             {currentStepIndex === 1 && videoUrl && (
-              <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <Card className="border-white/10 bg-white/5 backdrop-blur">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2 text-white">
                     <Search className="w-5 h-5 text-primary" />
                     AI智能检测
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="aspect-video bg-muted rounded-lg overflow-hidden">
+                  <div className="aspect-video bg-white/5 rounded-lg overflow-hidden">
                     <video 
                       ref={videoRef}
                       src={videoUrl} 
@@ -589,9 +607,9 @@ export default function AgentPage() {
 
             {/* 步骤3：提取错误帧 */}
             {currentStepIndex >= 2 && videoUrl && videoId && (
-              <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <Card className="border-white/10 bg-white/5 backdrop-blur">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2 text-white">
                     <ImageIcon className="w-5 h-5 text-primary" />
                     错误帧预览
                   </CardTitle>
@@ -608,10 +626,10 @@ export default function AgentPage() {
 
             {/* 步骤4：智能修复 */}
             {currentStepIndex >= 3 && defectFrames.length > 0 && (
-              <Card className="border-primary/20 bg-card/50 backdrop-blur">
+              <Card className="border-white/10 bg-white/5 backdrop-blur">
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle className="flex items-center gap-2">
+                    <CardTitle className="flex items-center gap-2 text-white">
                       <Wrench className="w-5 h-5 text-primary" />
                       智能修复
                     </CardTitle>
@@ -637,18 +655,18 @@ export default function AgentPage() {
                 <CardContent>
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                     {defectFrames.map((frame, idx) => (
-                      <Card key={idx} className="overflow-hidden">
+                      <Card key={idx} className="overflow-hidden border-white/10 bg-white/5">
                         <div className="grid grid-cols-2 gap-2 p-3">
                           <div>
-                            <p className="text-xs text-muted-foreground mb-2">原始帧</p>
+                            <p className="text-xs text-gray-400 mb-2">原始帧</p>
                             <img src={frame.imageData} alt="原始" className="w-full rounded" />
                           </div>
                           <div>
-                            <p className="text-xs text-muted-foreground mb-2">修复后</p>
+                            <p className="text-xs text-gray-400 mb-2">修复后</p>
                             {frame.repairStatus === 'completed' && frame.repairedImageUrl ? (
                               <img src={frame.repairedImageUrl} alt="修复后" className="w-full rounded" />
                             ) : frame.repairStatus === 'repairing' ? (
-                              <div className="w-full aspect-video bg-muted rounded flex items-center justify-center">
+                              <div className="w-full aspect-video bg-white/5 rounded flex items-center justify-center">
                                 <RotateCw className="w-6 h-6 animate-spin text-primary" />
                               </div>
                             ) : frame.repairStatus === 'failed' ? (
@@ -656,14 +674,14 @@ export default function AgentPage() {
                                 <AlertCircle className="w-6 h-6 text-red-500" />
                               </div>
                             ) : (
-                              <div className="w-full aspect-video bg-muted rounded flex items-center justify-center">
-                                <Clock className="w-6 h-6 text-muted-foreground" />
+                              <div className="w-full aspect-video bg-white/5 rounded flex items-center justify-center">
+                                <Clock className="w-6 h-6 text-gray-400" />
                               </div>
                             )}
                           </div>
                         </div>
                         <div className="px-3 pb-3">
-                          <p className="text-xs text-muted-foreground line-clamp-2">{frame.description}</p>
+                          <p className="text-xs text-gray-400 line-clamp-2">{frame.description}</p>
                         </div>
                       </Card>
                     ))}
@@ -682,7 +700,7 @@ export default function AgentPage() {
                     </div>
                     <div>
                       <h3 className="text-xl font-semibold">处理完成</h3>
-                      <p className="text-muted-foreground mt-2">
+                      <p className="text-gray-400 mt-2">
                         所有错误帧已修复完成，可以查看详细报告或下载结果
                       </p>
                     </div>

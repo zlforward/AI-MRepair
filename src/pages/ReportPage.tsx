@@ -82,17 +82,17 @@ export default function ReportPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center">
+      <div className="min-h-screen bg-[#0a0e1a] flex items-center justify-center">
         <div className="text-center space-y-4">
           <Logo size={80} animated />
-          <p className="text-muted-foreground">加载报告中...</p>
+          <p className="text-gray-400">加载报告中...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+    <div className="min-h-screen bg-[#0a0e1a]">
       {/* 动态背景粒子效果 */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse" />
@@ -110,7 +110,7 @@ export default function ReportPage() {
             <h1 className="text-4xl xl:text-5xl font-bold gradient-text mb-3">
               处理报告
             </h1>
-            <p className="text-xl text-muted-foreground">
+            <p className="text-xl text-gray-400">
               影视AI修复大师 · CineAI Repair
             </p>
           </div>
@@ -127,9 +127,9 @@ export default function ReportPage() {
         </div>
 
         {/* 视频信息卡片 */}
-        <Card className="border-primary/20 bg-card/50 backdrop-blur card-glow">
+        <Card className="border-white/10 bg-white/5 backdrop-blur">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <FileVideo className="w-5 h-5 text-primary" />
               视频信息
             </CardTitle>
@@ -137,20 +137,20 @@ export default function ReportPage() {
           <CardContent>
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-6">
               <div className="text-center p-4 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5">
-                <p className="text-sm text-muted-foreground mb-1">文件名</p>
-                <p className="font-semibold truncate">{video?.filename}</p>
+                <p className="text-sm text-gray-400 mb-1">文件名</p>
+                <p className="font-semibold truncate text-white">{video?.filename}</p>
               </div>
               <div className="text-center p-4 rounded-lg bg-gradient-to-br from-tech-cyan/10 to-tech-cyan/5">
-                <p className="text-sm text-muted-foreground mb-1">时长</p>
-                <p className="font-semibold">{video?.duration?.toFixed(1)}秒</p>
+                <p className="text-sm text-gray-400 mb-1">时长</p>
+                <p className="font-semibold text-white">{video?.duration?.toFixed(1)}秒</p>
               </div>
               <div className="text-center p-4 rounded-lg bg-gradient-to-br from-tech-green/10 to-tech-green/5">
-                <p className="text-sm text-muted-foreground mb-1">分辨率</p>
-                <p className="font-semibold">{video?.resolution}</p>
+                <p className="text-sm text-gray-400 mb-1">分辨率</p>
+                <p className="font-semibold text-white">{video?.resolution}</p>
               </div>
               <div className="text-center p-4 rounded-lg bg-gradient-to-br from-tech-blue/10 to-tech-blue/5">
-                <p className="text-sm text-muted-foreground mb-1">帧率</p>
-                <p className="font-semibold">{video?.frame_rate} fps</p>
+                <p className="text-sm text-gray-400 mb-1">帧率</p>
+                <p className="font-semibold text-white">{video?.frame_rate} fps</p>
               </div>
             </div>
           </CardContent>
@@ -163,7 +163,7 @@ export default function ReportPage() {
               <div className="text-center space-y-2">
                 <Target className="w-8 h-8 mx-auto text-primary" />
                 <p className="text-3xl font-bold">{stats.total}</p>
-                <p className="text-sm text-muted-foreground">检测问题</p>
+                <p className="text-sm text-gray-400">检测问题</p>
               </div>
             </CardContent>
           </Card>
@@ -173,7 +173,7 @@ export default function ReportPage() {
               <div className="text-center space-y-2">
                 <AlertTriangle className="w-8 h-8 mx-auto text-red-500" />
                 <p className="text-3xl font-bold text-red-500">{stats.severe}</p>
-                <p className="text-sm text-muted-foreground">严重问题</p>
+                <p className="text-sm text-gray-400">严重问题</p>
               </div>
             </CardContent>
           </Card>
@@ -183,7 +183,7 @@ export default function ReportPage() {
               <div className="text-center space-y-2">
                 <Info className="w-8 h-8 mx-auto text-orange-500" />
                 <p className="text-3xl font-bold text-orange-500">{stats.moderate}</p>
-                <p className="text-sm text-muted-foreground">中等问题</p>
+                <p className="text-sm text-gray-400">中等问题</p>
               </div>
             </CardContent>
           </Card>
@@ -193,7 +193,7 @@ export default function ReportPage() {
               <div className="text-center space-y-2">
                 <Zap className="w-8 h-8 mx-auto text-yellow-500" />
                 <p className="text-3xl font-bold text-yellow-500">{stats.minor}</p>
-                <p className="text-sm text-muted-foreground">轻微问题</p>
+                <p className="text-sm text-gray-400">轻微问题</p>
               </div>
             </CardContent>
           </Card>
@@ -203,47 +203,47 @@ export default function ReportPage() {
               <div className="text-center space-y-2">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-green-500" />
                 <p className="text-3xl font-bold text-green-500">{stats.repaired}</p>
-                <p className="text-sm text-muted-foreground">已修复</p>
+                <p className="text-sm text-gray-400">已修复</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
         {/* 修复率展示 */}
-        <Card className="border-primary/20 bg-card/50 backdrop-blur card-glow">
+        <Card className="border-white/10 bg-white/5 backdrop-blur">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <TrendingUp className="w-5 h-5 text-primary" />
               修复进度
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">整体修复率</span>
+              <span className="text-sm text-gray-400">整体修复率</span>
               <span className="text-2xl font-bold gradient-text">{repairRate}%</span>
             </div>
             <Progress value={repairRate} className="h-3" />
             <div className="grid grid-cols-3 gap-4 text-center text-sm">
               <div>
-                <p className="text-muted-foreground">已修复</p>
+                <p className="text-gray-400">已修复</p>
                 <p className="font-semibold text-green-600">{stats.repaired}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">待修复</p>
+                <p className="text-gray-400">待修复</p>
                 <p className="font-semibold text-orange-600">{stats.total - stats.repaired}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">总计</p>
-                <p className="font-semibold">{stats.total}</p>
+                <p className="text-gray-400">总计</p>
+                <p className="font-semibold text-white">{stats.total}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
         {/* 问题详情列表 */}
-        <Card className="border-primary/20 bg-card/50 backdrop-blur">
+        <Card className="border-white/10 bg-white/5 backdrop-blur">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <ImageIcon className="w-5 h-5 text-primary" />
               问题详情
             </CardTitle>
@@ -268,12 +268,12 @@ export default function ReportPage() {
                            result.severity === 'moderate' ? '中等' : '轻微'}
                         </Badge>
                         <Badge variant="secondary">{result.defect_type}</Badge>
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1 text-xs text-gray-400">
                           <Clock className="w-3 h-3" />
                           {result.start_time.toFixed(1)}s - {result.end_time.toFixed(1)}s
                         </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">{result.description}</p>
+                      <p className="text-sm text-gray-400">{result.description}</p>
                     </div>
                     <div>
                       {result.status === 'repaired' ? (
@@ -299,11 +299,11 @@ export default function ReportPage() {
               <Award className="w-16 h-16 mx-auto text-primary" />
               <div>
                 <h3 className="text-2xl font-bold gradient-text">处理完成</h3>
-                <p className="text-muted-foreground mt-2">
+                <p className="text-gray-400 mt-2">
                   感谢使用影视AI修复大师，您的视频已完成智能检测与修复
                 </p>
               </div>
-              <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span>由豆包1.8 AI驱动</span>
               </div>
@@ -312,7 +312,7 @@ export default function ReportPage() {
         </Card>
 
         {/* 底部版权 */}
-        <div className="text-center text-sm text-muted-foreground py-8">
+        <div className="text-center text-sm text-gray-400 py-8">
           <p>© 2026 影视AI修复大师 · CineAI Repair</p>
           <p className="mt-1">Powered by Doubao 1.8 AI</p>
         </div>
