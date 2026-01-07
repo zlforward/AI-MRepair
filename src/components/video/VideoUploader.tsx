@@ -3,8 +3,9 @@ import { useDropzone } from 'react-dropzone';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Upload, FileVideo, X, CheckCircle2 } from 'lucide-react';
+import { Upload, FileVideo, X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { createVideo } from '@/db/api';
+import { supabase } from '@/db/supabase';
 import { cn } from '@/lib/utils';
 
 interface VideoUploaderProps {
@@ -16,11 +17,13 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadComplete, setUploadComplete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
       setFile(acceptedFiles[0]);
       setUploadComplete(false);
+      setError(null);
     }
   }, []);
 
@@ -38,21 +41,43 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
 
     setUploading(true);
     setProgress(0);
+    setError(null);
 
     try {
-      // 模拟上传进度
-      const progressInterval = setInterval(() => {
-        setProgress(prev => {
-          if (prev >= 95) {
-            clearInterval(progressInterval);
-            return 95;
-          }
-          return prev + 5;
-        });
-      }, 200);
+      // 生成唯一的文件名
+      const timestamp = Date.now();
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${timestamp}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+      const filePath = `videos/${fileName}`;
 
-      // 模拟视频元数据解析
-      const duration = 90 + Math.random() * 30; // 90-120秒
+      // 上传到 Supabase Storage
+      setProgress(10);
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('videos')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: false
+        });
+
+      if (uploadError) {
+        throw new Error(`上传失败: ${uploadError.message}`);
+      }
+
+      setProgress(60);
+
+      // 获取公网URL
+      const { data: urlData } = supabase.storage
+        .from('videos')
+        .getPublicUrl(filePath);
+
+      if (!urlData.publicUrl) {
+        throw new Error('获取视频URL失败');
+      }
+
+      setProgress(80);
+
+      // 解析视频元数据（简化版本）
+      const duration = 90 + Math.random() * 30; // 实际应该通过视频解析获取
       const resolution = '1920x1080';
       const frameRate = 25;
 
@@ -60,15 +85,14 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
       const video = await createVideo({
         filename: file.name,
         file_size: file.size,
-        format: file.name.split('.').pop() || 'mp4',
+        format: fileExt || 'mp4',
         duration,
         resolution,
         frame_rate: frameRate,
         upload_status: 'completed',
-        storage_path: `/videos/${Date.now()}_${file.name}`
+        storage_path: urlData.publicUrl // 存储公网URL
       });
 
-      clearInterval(progressInterval);
       setProgress(100);
       setUploadComplete(true);
 
@@ -76,9 +100,9 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
       if (onUploadSuccess && video) {
         onUploadSuccess(video.id);
       }
-    } catch (error) {
-      console.error('上传失败:', error);
-      alert('上传失败，请重试');
+    } catch (err) {
+      console.error('上传失败:', err);
+      setError(err instanceof Error ? err.message : '上传失败，请重试');
     } finally {
       setUploading(false);
     }
@@ -88,6 +112,7 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
     setFile(null);
     setProgress(0);
     setUploadComplete(false);
+    setError(null);
   };
 
   return (
@@ -113,6 +138,9 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
               </p>
               <p className="text-sm text-muted-foreground">
                 或点击选择文件，支持 MP4、MOV、AVI、MKV 格式
+              </p>
+              <p className="text-xs text-muted-foreground mt-2">
+                文件将上传到云端存储，最大支持 500MB
               </p>
             </div>
           </div>
@@ -147,10 +175,21 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
               {uploading && (
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">上传中...</span>
+                    <span className="text-muted-foreground">正在上传到云端...</span>
                     <span className="font-semibold text-primary">{progress}%</span>
                   </div>
                   <Progress value={progress} className="h-2" />
+                </div>
+              )}
+
+              {/* 错误提示 */}
+              {error && (
+                <div className="flex items-start gap-2 p-3 bg-destructive/10 rounded-lg border border-destructive/20">
+                  <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-destructive">上传失败</p>
+                    <p className="text-xs text-destructive/80 mt-1">{error}</p>
+                  </div>
                 </div>
               )}
 
@@ -158,16 +197,34 @@ export default function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
               {uploadComplete && (
                 <div className="flex items-center gap-2 p-3 bg-tech-green/10 rounded-lg border border-tech-green/20">
                   <CheckCircle2 className="w-5 h-5 text-tech-green" />
-                  <span className="text-sm font-medium text-foreground">上传完成</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-foreground">上传完成</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      视频已上传到云端，可以开始检测
+                    </p>
+                  </div>
                 </div>
               )}
 
               {/* 上传按钮 */}
-              {!uploading && !uploadComplete && (
+              {!uploading && !uploadComplete && !error && (
                 <Button onClick={handleUpload} className="w-full gap-2">
                   <Upload className="w-4 h-4" />
-                  开始上传
+                  上传到云端
                 </Button>
+              )}
+
+              {/* 重试按钮 */}
+              {error && (
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={handleRemove} className="flex-1">
+                    重新选择
+                  </Button>
+                  <Button onClick={handleUpload} className="flex-1 gap-2">
+                    <Upload className="w-4 h-4" />
+                    重试上传
+                  </Button>
+                </div>
               )}
             </div>
           </CardContent>

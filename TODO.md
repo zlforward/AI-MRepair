@@ -36,22 +36,52 @@
   - [x] 集成视频检测功能
   - [x] 实现自动降级机制
   - [x] 编写API使用文档
-- [x] 步骤7：代码验证与优化
+- [x] 步骤7：云存储集成
+  - [x] 创建Supabase Storage Bucket
+  - [x] 配置存储策略（公开访问）
+  - [x] 更新VideoUploader组件实现真实上传
+  - [x] 获取视频公网URL
+  - [x] 默认启用真实API检测
+- [x] 步骤8：代码验证与优化
   - [x] 运行lint检查
   - [x] 更新README文档
+  - [x] 更新API集成文档
 
 ## 完成总结
 ✅ 已完成所有功能模块的开发
 ✅ 数据库表结构设计完成并应用
 ✅ 所有页面和组件已实现
 ✅ 豆包1.8 API已成功集成
-✅ 支持模拟检测和真实API检测两种模式
+✅ 视频云存储功能已实现（Supabase Storage）
+✅ 支持真实视频上传并获取公网URL
+✅ 默认使用真实API进行检测，支持自动降级
 ✅ 代码通过 lint 检查
 ✅ 文档完善（README.md + DOUBAO_API.md）
 
-## 豆包API集成说明
+## 真实检测功能说明
+
+### 云存储配置
+- **Bucket名称**: videos
+- **公开访问**: 是
+- **文件大小限制**: 500MB
+- **支持格式**: MP4、MOV、AVI、MKV
+
+### 工作流程
+1. 用户上传视频 → 自动上传到Supabase Storage
+2. 获取视频公网URL（无防盗链）
+3. 使用公网URL调用豆包1.8 API进行检测
+4. 解析API返回结果并保存到数据库
+5. 可视化展示检测结果
+
+### 豆包API配置
 - API密钥：684dd00f-7035-4642-8428-8d42389e2c10
 - 模型：doubao-seed-1-8-251228
 - 服务文件：src/services/doubao.ts
-- 默认使用模拟检测模式，可通过设置 useRealAPI=true 切换到真实API
-- 详细文档：docs/DOUBAO_API.md
+- 默认启用真实API检测（useRealAPI=true）
+- 自动降级：API失败时回退到模拟检测
+
+### 关键文件
+- VideoUploader.tsx：实现真实上传到云端
+- DetectionProgressPage.tsx：调用豆包API进行检测
+- doubao.ts：豆包API服务封装
+- docs/DOUBAO_API.md：完整的API集成文档

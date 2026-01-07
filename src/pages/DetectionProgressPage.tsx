@@ -19,7 +19,7 @@ export default function DetectionProgressPage() {
   const [status, setStatus] = useState<'detecting' | 'completed' | 'error'>('detecting');
   const [currentStep, setCurrentStep] = useState('正在解析视频...');
   const [errorMessage, setErrorMessage] = useState('');
-  const [useRealAPI, setUseRealAPI] = useState(false); // 是否使用真实API
+  const [useRealAPI, setUseRealAPI] = useState(true); // 默认使用真实API
 
   useEffect(() => {
     if (!videoId) {
@@ -359,7 +359,7 @@ export default function DetectionProgressPage() {
               
               <div className="mt-4 p-3 bg-primary/10 border border-primary/20 rounded-lg">
                 <p className="text-xs text-foreground">
-                  <strong>提示：</strong>当前使用模拟检测模式。如需使用真实的豆包1.8 API，请确保视频已上传到云存储并获取公网URL。
+                  <strong>✓ 真实检测模式：</strong>视频已上传到云端存储，正在使用豆包1.8 API进行真实检测。检测结果将基于AI的物理世界理解能力进行分析。
                 </p>
               </div>
             </CardContent>
