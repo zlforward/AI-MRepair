@@ -1,0 +1,183 @@
+# 豆包API快速参考
+
+## 正确的API调用格式
+
+### 视频检测
+
+```json
+{
+  "model": "doubao-seed-1-8-251228",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "video_url",
+          "video_url": {
+            "url": "https://example.com/video.mp4"
+          }
+        },
+        {
+          "type": "text",
+          "text": "请检测该视频中的穿帮镜头..."
+        }
+      ]
+    }
+  ],
+  "temperature": 0.1,
+  "max_tokens": 4000,
+  "stream": false
+}
+```
+
+### 图片分析
+
+```json
+{
+  "model": "doubao-seed-1-8-251228",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://example.com/image.jpg"
+          }
+        },
+        {
+          "type": "text",
+          "text": "分析这张图片..."
+        }
+      ]
+    }
+  ],
+  "temperature": 0.1,
+  "max_tokens": 1000,
+  "stream": false
+}
+```
+
+## 关键要点
+
+### ✅ 正确格式
+
+```javascript
+// 视频URL - 必须是对象
+{
+  type: 'video_url',
+  video_url: {
+    url: 'https://...'  // ✅ 正确
+  }
+}
+
+// 图片URL - 必须是对象
+{
+  type: 'image_url',
+  image_url: {
+    url: 'https://...'  // ✅ 正确
+  }
+}
+```
+
+### ❌ 错误格式
+
+```javascript
+// 直接传字符串 - 会导致400错误
+{
+  type: 'video_url',
+  video_url: 'https://...'  // ❌ 错误
+}
+```
+
+## 环境变量配置
+
+```env
+# .env文件
+VITE_DOUBAO_API_KEY=684dd00f-7035-4642-8428-8d42389e2c10
+VITE_DOUBAO_MODEL=doubao-seed-1-8-251228
+VITE_DOUBAO_API_URL=https://ark.cn-beijing.volces.com/api/v3/chat/completions
+```
+
+## 响应格式
+
+### 成功响应
+
+```json
+{
+  "id": "xxx",
+  "object": "chat.completion",
+  "created": 1234567890,
+  "model": "doubao-seed-1-8-251228",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"defects\": [...]}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 123,
+    "completion_tokens": 456,
+    "total_tokens": 579
+  }
+}
+```
+
+### 错误响应
+
+```json
+{
+  "error": {
+    "code": "InvalidParameter",
+    "message": "错误描述",
+    "param": "参数名",
+    "type": "BadRequest"
+  }
+}
+```
+
+## 常见错误码
+
+| 错误码 | 说明 | 解决方案 |
+|--------|------|----------|
+| 400 | 请求参数错误 | 检查参数格式 |
+| 401 | 认证失败 | 检查API密钥 |
+| 403 | 权限不足 | 联系管理员 |
+| 404 | 资源不存在 | 检查URL |
+| 429 | 请求过多 | 降低请求频率 |
+| 500 | 服务器错误 | 稍后重试 |
+
+## 调试技巧
+
+1. **查看界面日志**
+   - 在检测进度页面查看"豆包API调用日志"卡片
+   - 查看完整的请求和响应报文
+
+2. **查看控制台日志**
+   - 按F12打开开发者工具
+   - 切换到Console标签
+   - 查看详细的调试信息
+
+3. **验证视频URL**
+   - 在浏览器中直接访问视频URL
+   - 确认可以正常播放
+   - 确认没有防盗链限制
+
+## 性能优化建议
+
+1. **视频大小**：建议不超过100MB
+2. **视频时长**：建议不超过5分钟
+3. **视频格式**：推荐MP4格式
+4. **网络环境**：确保稳定的网络连接
+
+## 技术支持
+
+如遇问题，请提供：
+1. 完整的错误信息
+2. 请求报文（从界面或控制台复制）
+3. 响应报文（从界面或控制台复制）
+4. 视频URL和文件信息

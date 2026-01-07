@@ -88,7 +88,9 @@ export async function detectVideoDefects(videoUrl: string) {
           content: [
             {
               type: 'video_url',
-              video_url: videoUrl // 使用公网URL
+              video_url: {
+                url: videoUrl  // 注意：video_url是对象，包含url字段
+              }
             },
             {
               type: 'text',

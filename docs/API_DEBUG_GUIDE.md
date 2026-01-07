@@ -411,3 +411,78 @@ API配置: {...}
 - 模拟检测模式不会显示API日志
 - 日志在检测完成后会保留，可随时查看
 - 刷新页面后日志会清空
+
+## 常见API错误及解决方案
+
+### 错误1: InvalidParameter - video_url格式错误
+
+**错误信息：**
+```json
+{
+  "error": {
+    "code": "InvalidParameter",
+    "message": "The parameter `messages.content.video_url` specified in the request are not valid: expected an object, but got \"https://...\" instead.",
+    "param": "messages.content.video_url",
+    "type": "BadRequest"
+  }
+}
+```
+
+**原因：**
+`video_url`参数应该是一个对象，而不是字符串。
+
+**错误格式：**
+```json
+{
+  "type": "video_url",
+  "video_url": "https://example.com/video.mp4"  // ❌ 错误：直接传字符串
+}
+```
+
+**正确格式：**
+```json
+{
+  "type": "video_url",
+  "video_url": {
+    "url": "https://example.com/video.mp4"  // ✅ 正确：包装在对象中
+  }
+}
+```
+
+**解决方案：**
+系统已修复此问题，确保`video_url`参数格式正确。
+
+### 错误2: 401 Unauthorized
+
+**原因：**
+- API密钥无效或过期
+- API密钥格式错误
+
+**解决方案：**
+1. 检查`.env`文件中的`VITE_DOUBAO_API_KEY`
+2. 确认API密钥是否有效
+3. 联系管理员获取新的API密钥
+
+### 错误3: 视频URL无法访问
+
+**原因：**
+- 视频URL不是公网可访问
+- 视频URL有防盗链限制
+- 网络连接问题
+
+**解决方案：**
+1. 确认视频已上传到Supabase Storage
+2. 检查Storage bucket是否设置为公开访问
+3. 在浏览器中直接访问视频URL测试
+
+### 错误4: 超时错误
+
+**原因：**
+- 视频文件过大
+- 网络速度慢
+- API服务繁忙
+
+**解决方案：**
+1. 压缩视频文件
+2. 检查网络连接
+3. 稍后重试

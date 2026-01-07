@@ -56,7 +56,9 @@ export async function detectVideoDefects(
         content: [
           {
             type: 'video_url',
-            video_url: videoUrl
+            video_url: {
+              url: videoUrl
+            }
           },
           {
             type: 'text',
