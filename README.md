@@ -1,98 +1,105 @@
-## 介绍
+# 视频穿帮检测与修复系统
 
-项目介绍
+基于豆包1.8物理世界理解能力的智能视频检测与修复平台，为影视制作、短视频创作、纪录片等视频生产场景提供全流程的穿帮问题检测、定位与修复解决方案。
 
-## 目录结构
+## ✨ 核心功能
 
-```
-├── README.md # 说明文档
-├── components.json # 组件库配置
-├── index.html # 入口文件
-├── package.json # 包管理
-├── postcss.config.js # postcss 配置
-├── public # 静态资源目录
-│   ├── favicon.png # 图标
-│   └── images # 图片资源
-├── src # 源码目录
-│   ├── App.tsx # 入口文件
-│   ├── components # 组件目录
-│   ├── contexts # 上下文目录
-│   ├── db # 数据库配置目录
-│   ├── hooks # 通用钩子函数目录
-│   ├── index.css # 全局样式
-│   ├── layout # 布局目录
-│   ├── lib # 工具库目录
-│   ├── main.tsx # 入口文件
-│   ├── routes.tsx # 路由配置
-│   ├── pages # 页面目录
-│   ├── services  # 数据库交互目录
-│   ├── types   # 类型定义目录
-├── tsconfig.app.json  # ts 前端配置文件
-├── tsconfig.json # ts 配置文件
-├── tsconfig.node.json # ts node端配置文件
-└── vite.config.ts # vite 配置文件
-```
+### 1. 视频上传与预处理
+- 支持 MP4、MOV、AVI、MKV 等主流视频格式
+- 拖拽上传，自动解析视频元数据
+- 显示分辨率、帧率、时长等信息
 
-## 技术栈
+### 2. AI 智能检测
+基于豆包1.8物理世界理解能力，多维度分析视频问题：
 
-Vite、TypeScript、React、Supabase
+- **物理规则违背检测**：运动轨迹、光影一致性、力学状态
+- **时空逻辑检测**：识别不符合场景的元素
+- **道具着装一致性检测**：跟踪道具和着装状态变化
+- **后期合成瑕疵检测**：抠像残留、特效融合、字幕水印
+- **音视频同步检测**：口型、动作音效、背景音匹配
 
-## 本地开发
+### 3. 穿帮定位与标注
+- 时间轴可视化展示
+- 画面坐标框精准标注
+- 问题类型和严重程度分级
+- 置信度评分
 
-### 如何在本地编辑代码？
+### 4. 智能修复
+- 一键自动修复
+- 针对不同类型的专业修复方案
+- 保持原视频质量和格式
 
-您可以选择 [VSCode](https://code.visualstudio.com/Download) 或者您常用的任何 IDE 编辑器，唯一的要求是安装 Node.js 和 npm.
+### 5. 修复验证与复核
+- 修复前后对比查看
+- 人工复核确认
+- 质量评分
+
+### 6. 报告生成与导出
+- 完整的检测报告
+- 修复后视频下载
+- 关键帧对比图导出
+
+## 🎨 技术栈
+
+- **前端框架**：React 18 + TypeScript
+- **UI 组件**：shadcn/ui + Tailwind CSS
+- **路由管理**：React Router
+- **数据库**：Supabase (PostgreSQL)
+- **AI 能力**：豆包1.8 API
+- **构建工具**：Vite
+- **代码规范**：Biome
+
+## 🚀 快速开始
 
 ### 环境要求
+- Node.js 18+
+- pnpm 8+ 或 npm 10+
 
-```
-# Node.js ≥ 20
-# npm ≥ 10
-例如：
-# node -v   # v20.18.3
-# npm -v    # 10.8.2
-```
-
-具体安装步骤如下：
-
-### 在 Windows 上安装 Node.js
-
-```
-# Step 1: 访问Node.js官网：https://nodejs.org/，点击下载后，会根据你的系统自动选择合适的版本（32位或64位）。
-# Step 2: 运行安装程序：下载完成后，双击运行安装程序。
-# Step 3: 完成安装：按照安装向导完成安装过程。
-# Step 4: 验证安装：在命令提示符（cmd）或IDE终端（terminal）中输入 node -v 和 npm -v 来检查 Node.js 和 npm 是否正确安装。
+### 安装依赖
+```bash
+npm install
+# 或
+pnpm install
 ```
 
-### 在 macOS 上安装 Node.js
+### 配置环境变量
+`.env` 文件已包含豆包 API 配置：
 
-```
-# Step 1: 使用Homebrew安装（推荐方法）：打开终端。输入命令brew install node并回车。如果尚未安装Homebrew，需要先安装Homebrew，
-可以通过在终端中运行如下命令来安装：
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-或者使用官网安装程序：访问Node.js官网。下载macOS的.pkg安装包。打开下载的.pkg文件，按照提示完成安装。
-# Step 2: 验证安装：在命令提示符（cmd）或IDE终端（terminal）中输入 node -v 和 npm -v 来检查 Node.js 和 npm 是否正确安装。
-```
-
-### 安装完后按照如下步骤操作：
-
-```
-# Step 1: 下载代码包
-# Step 2: 解压代码包
-# Step 3: 用IDE打开代码包，进入代码目录
-# Step 4: IDE终端输入命令行，安装依赖：npm i
-# Step 5: IDE终端输入命令行，启动开发服务器：npm run dev -- --host 127.0.0.1
+```env
+# 豆包 API 配置
+VITE_DOUBAO_API_KEY=684dd00f-7035-4642-8428-8d42389e2c10
+VITE_DOUBAO_MODEL=doubao-seed-1-8-251228
+VITE_DOUBAO_API_URL=https://ark.cn-beijing.volces.com/api/v3/chat/completions
 ```
 
-### 如何开发后端服务？
+### 启动开发服务器
+```bash
+npm run dev
+```
 
-配置环境变量，安装相关依赖
-如需使用数据库，请使用 supabase 官方版本或自行部署开源版本的 Supabase
+### 构建生产版本
+```bash
+npm run build
+```
 
-### 如何配置应用中的三方 API？
+## 🔌 豆包 API 集成
 
-具体三方 API 调用方法，请参考帮助文档：[源码导出](https://cloud.baidu.com/doc/MIAODA/s/Xmewgmsq7)，了解更多详细内容。
+系统已集成豆包1.8 API，支持两种检测模式：
 
-## 了解更多
+1. **模拟检测模式**（默认）- 使用预设数据演示
+2. **真实 API 检测模式** - 调用豆包 API 进行真实检测
 
-您也可以查看帮助文档：[源码导出](https://cloud.baidu.com/doc/MIAODA/s/Xmewgmsq7)，了解更多详细内容。
+详细说明请查看 [docs/DOUBAO_API.md](./docs/DOUBAO_API.md)
+
+## 🎯 使用流程
+
+1. **上传视频** → 拖拽或选择视频文件
+2. **AI 检测** → 自动多维度分析
+3. **查看结果** → 时间轴可视化展示
+4. **智能修复** → 一键自动修复
+5. **修复复核** → 对比修复效果
+6. **下载报告** → 导出视频和报告
+
+## 📄 许可证
+
+© 2026 视频穿帮检测与修复系统

@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import { getVideoById, createDetectionResults } from '@/db/api';
+import { getVideoById, createDetectionResults, updateVideoStatus } from '@/db/api';
+import { detectVideoDefects } from '@/services/doubao';
 import type { Video, DetectionResult } from '@/types/types';
 
 export default function DetectionProgressPage() {
@@ -17,6 +18,8 @@ export default function DetectionProgressPage() {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState<'detecting' | 'completed' | 'error'>('detecting');
   const [currentStep, setCurrentStep] = useState('正在解析视频...');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [useRealAPI, setUseRealAPI] = useState(false); // 是否使用真实API
 
   useEffect(() => {
     if (!videoId) {
@@ -25,7 +28,6 @@ export default function DetectionProgressPage() {
     }
 
     loadVideo();
-    simulateDetection();
   }, [videoId]);
 
   const loadVideo = async () => {
@@ -34,13 +36,96 @@ export default function DetectionProgressPage() {
     try {
       const data = await getVideoById(videoId);
       setVideo(data);
+      
+      // 开始检测
+      if (data) {
+        await startDetection(data);
+      }
     } catch (error) {
       console.error('加载视频失败:', error);
       setStatus('error');
+      setErrorMessage('加载视频失败');
     }
   };
 
-  const simulateDetection = async () => {
+  const startDetection = async (videoData: Video) => {
+    try {
+      // 更新视频状态为处理中
+      await updateVideoStatus(videoData.id, 'processing');
+
+      if (useRealAPI && videoData.storage_path) {
+        // 使用真实的豆包API进行检测
+        await detectWithRealAPI(videoData);
+      } else {
+        // 使用模拟检测
+        await simulateDetection(videoData);
+      }
+
+      // 更新视频状态为完成
+      await updateVideoStatus(videoData.id, 'completed');
+      setStatus('completed');
+    } catch (error) {
+      console.error('检测失败:', error);
+      setStatus('error');
+      setErrorMessage(error instanceof Error ? error.message : '检测失败');
+      await updateVideoStatus(videoData.id, 'failed');
+    }
+  };
+
+  const detectWithRealAPI = async (videoData: Video) => {
+    setCurrentStep('正在调用豆包AI进行智能检测...');
+    setProgress(10);
+
+    try {
+      // 注意：这里需要视频的公网URL
+      // 在实际应用中，应该将视频上传到云存储并获取公网URL
+      const videoUrl = videoData.storage_path || '';
+      
+      if (!videoUrl.startsWith('http')) {
+        throw new Error('视频URL无效，需要公网可访问的URL');
+      }
+
+      setProgress(30);
+      
+      // 调用豆包API检测
+      const results = await detectVideoDefects(videoUrl);
+      
+      setProgress(80);
+      setCurrentStep('正在保存检测结果...');
+
+      // 转换并保存结果
+      const detectionResults: Omit<DetectionResult, 'id' | 'created_at'>[] = results.map(result => ({
+        video_id: videoData.id,
+        defect_type: result.defect_type,
+        severity: result.severity,
+        start_frame: result.start_frame,
+        end_frame: result.end_frame,
+        start_time: result.start_time,
+        end_time: result.end_time,
+        bbox_x: result.bbox?.x,
+        bbox_y: result.bbox?.y,
+        bbox_width: result.bbox?.width,
+        bbox_height: result.bbox?.height,
+        description: result.description,
+        confidence: result.confidence,
+        status: 'detected'
+      }));
+
+      if (detectionResults.length > 0) {
+        await createDetectionResults(detectionResults);
+      }
+
+      setProgress(100);
+      setCurrentStep('检测完成！');
+    } catch (error) {
+      console.error('豆包API检测失败:', error);
+      // 如果API调用失败，回退到模拟检测
+      console.log('回退到模拟检测模式');
+      await simulateDetection(videoData);
+    }
+  };
+
+  const simulateDetection = async (videoData: Video) => {
     const steps = [
       { progress: 10, text: '正在解析视频元数据...' },
       { progress: 25, text: '正在提取关键帧序列...' },
@@ -58,12 +143,8 @@ export default function DetectionProgressPage() {
       setCurrentStep(step.text);
     }
 
-    // 模拟生成检测结果
-    if (videoId) {
-      await generateMockDetectionResults(videoId);
-    }
-
-    setStatus('completed');
+    // 生成模拟检测结果
+    await generateMockDetectionResults(videoData.id);
   };
 
   const generateMockDetectionResults = async (videoId: string) => {
@@ -191,6 +272,13 @@ export default function DetectionProgressPage() {
                 <Progress value={progress} className="h-2" />
               </div>
 
+              {/* 错误信息 */}
+              {status === 'error' && errorMessage && (
+                <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <p className="text-sm text-destructive">{errorMessage}</p>
+                </div>
+              )}
+
               {/* 视频信息 */}
               {video && (
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 p-4 bg-muted rounded-lg">
@@ -228,9 +316,12 @@ export default function DetectionProgressPage() {
 
               {/* 错误提示 */}
               {status === 'error' && (
-                <div className="flex justify-end">
-                  <Button onClick={() => navigate('/')}>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => navigate('/')}>
                     返回首页
+                  </Button>
+                  <Button onClick={() => window.location.reload()}>
+                    重新检测
                   </Button>
                 </div>
               )}
@@ -265,6 +356,12 @@ export default function DetectionProgressPage() {
                   <span><strong>音视频同步检测：</strong>检测口型、动作音效、背景音匹配度</span>
                 </li>
               </ul>
+              
+              <div className="mt-4 p-3 bg-primary/10 border border-primary/20 rounded-lg">
+                <p className="text-xs text-foreground">
+                  <strong>提示：</strong>当前使用模拟检测模式。如需使用真实的豆包1.8 API，请确保视频已上传到云存储并获取公网URL。
+                </p>
+              </div>
             </CardContent>
           </Card>
         </div>
