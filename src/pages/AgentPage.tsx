@@ -1,22 +1,26 @@
 // 统一的Agent风格界面 - 视频穿帮检测与修复系统
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { 
   Upload, Sparkles, Search, Wrench, Download, CheckCircle2, 
   AlertCircle, Play, Pause, RotateCw, FileVideo, Image as ImageIcon,
-  Zap, Terminal, ArrowRight, Clock
+  Zap, Terminal, ArrowRight, Clock, History, Home, FileText
 } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
-import { createVideo, createDetectionResult, getVideoById, getDetectionResultsByVideoId } from '@/db/api';
+import { createVideo, createDetectionResult, getVideoById, getDetectionResultsByVideoId, getVideos } from '@/db/api';
 import { supabase } from '@/db/supabase';
 import { detectVideoDefects, type DoubaoApiLog } from '@/services/doubao';
 import FrameExtractor from '@/components/video/FrameExtractor';
+import Logo from '@/components/ui/Logo';
 import { cn } from '@/lib/utils';
+import type { Video } from '@/types/types';
 
 type StepStatus = 'idle' | 'processing' | 'completed' | 'error';
 
@@ -44,6 +48,7 @@ interface DefectFrame {
 }
 
 export default function AgentPage() {
+  const navigate = useNavigate();
   const [steps, setSteps] = useState<Step[]>([
     { id: 'upload', title: '上传视频', description: '等待上传视频文件', status: 'idle', icon: Upload },
     { id: 'detect', title: 'AI检测', description: '使用豆包1.8分析穿帮镜头', status: 'idle', icon: Search },
@@ -59,7 +64,50 @@ export default function AgentPage() {
   const [defectFrames, setDefectFrames] = useState<DefectFrame[]>([]);
   const [apiLogs, setApiLogs] = useState<DoubaoApiLog[]>([]);
   const [showLogs, setShowLogs] = useState(false);
+  const [historyVideos, setHistoryVideos] = useState<Video[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // 加载历史记录
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  const loadHistory = async () => {
+    const videos = await getVideos(20);
+    if (videos) {
+      setHistoryVideos(videos);
+    }
+  };
+
+  // 重置到首页
+  const handleReset = () => {
+    setSteps(prev => prev.map(step => ({ ...step, status: 'idle', progress: 0 })));
+    setCurrentStepIndex(0);
+    setVideoFile(null);
+    setVideoUrl('');
+    setVideoId('');
+    setDefectFrames([]);
+    setApiLogs([]);
+  };
+
+  // 加载历史项目
+  const handleLoadHistory = async (video: Video) => {
+    handleReset();
+    setVideoUrl(video.storage_path || '');
+    setVideoId(video.id);
+    setVideoFile(null);
+    
+    // 更新步骤状态
+    updateStep('upload', 'completed', 100, '已加载历史视频');
+    setCurrentStepIndex(1);
+
+    // 检查是否有检测结果
+    const results = await getDetectionResultsByVideoId(video.id);
+    if (results && results.length > 0) {
+      updateStep('detect', 'completed', 100, `已加载 ${results.length} 个检测结果`);
+      setCurrentStepIndex(2);
+    }
+  };
 
   // 上传视频
   const onDrop = async (acceptedFiles: File[]) => {
@@ -280,24 +328,88 @@ export default function AgentPage() {
       <div className="border-b border-border/50 bg-card/30 backdrop-blur-xl sticky top-0 z-50">
         <div className="container mx-auto px-4 xl:px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary via-tech-cyan to-tech-green flex items-center justify-center">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
+            <div className="flex items-center gap-3 cursor-pointer" onClick={handleReset}>
+              <Logo size={48} animated />
               <div>
-                <h1 className="text-xl font-bold gradient-text">视频穿帮检测与修复系统</h1>
-                <p className="text-xs text-muted-foreground">AI Agent · 豆包1.8驱动</p>
+                <h1 className="text-xl font-bold gradient-text">影视AI修复大师</h1>
+                <p className="text-xs text-muted-foreground">CineAI Repair · 豆包1.8驱动</p>
               </div>
             </div>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setShowLogs(!showLogs)}
-              className="gap-2"
-            >
-              <Terminal className="w-4 h-4" />
-              {showLogs ? '隐藏' : '显示'}日志
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleReset}
+                className="gap-2"
+              >
+                <Home className="w-4 h-4" />
+                <span className="hidden xl:inline">返回首页</span>
+              </Button>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <History className="w-4 h-4" />
+                    <span className="hidden xl:inline">历史记录</span>
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-full xl:w-[400px] overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle className="flex items-center gap-2">
+                      <History className="w-5 h-5" />
+                      历史记录
+                    </SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6 space-y-3">
+                    {historyVideos.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <FileVideo className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                        <p>暂无历史记录</p>
+                      </div>
+                    ) : (
+                      historyVideos.map((video) => (
+                        <Card 
+                          key={video.id}
+                          className="cursor-pointer hover:border-primary transition-colors"
+                          onClick={() => handleLoadHistory(video)}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-start gap-3">
+                              <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center shrink-0">
+                                <FileVideo className="w-5 h-5 text-primary" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium truncate">{video.filename}</p>
+                                <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                  <Clock className="w-3 h-3" />
+                                  {new Date(video.created_at).toLocaleDateString('zh-CN')}
+                                </div>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-xs">
+                                    {video.resolution}
+                                  </Badge>
+                                  <Badge variant="outline" className="text-xs">
+                                    {video.duration?.toFixed(0)}s
+                                  </Badge>
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))
+                    )}
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowLogs(!showLogs)}
+                className="gap-2"
+              >
+                <Terminal className="w-4 h-4" />
+                <span className="hidden xl:inline">{showLogs ? '隐藏' : '显示'}日志</span>
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -571,15 +683,18 @@ export default function AgentPage() {
                     <div>
                       <h3 className="text-xl font-semibold">处理完成</h3>
                       <p className="text-muted-foreground mt-2">
-                        所有错误帧已修复完成，可以下载结果
+                        所有错误帧已修复完成，可以查看详细报告或下载结果
                       </p>
                     </div>
-                    <div className="flex gap-3 justify-center">
-                      <Button className="gap-2">
-                        <Download className="w-4 h-4" />
-                        下载修复报告
+                    <div className="flex gap-3 justify-center flex-wrap">
+                      <Button 
+                        onClick={() => navigate(`/report?videoId=${videoId}`)}
+                        className="gap-2 btn-glow"
+                      >
+                        <FileText className="w-4 h-4" />
+                        查看详细报告
                       </Button>
-                      <Button variant="outline" onClick={() => window.location.reload()}>
+                      <Button variant="outline" onClick={handleReset} className="gap-2">
                         <RotateCw className="w-4 h-4" />
                         处理新视频
                       </Button>
