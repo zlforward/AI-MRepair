@@ -58,9 +58,9 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
       const issues: string[] = [];
       let needsProcessing = false;
 
-      // 检查时长（>5分钟）
-      if (duration > 300) {
-        issues.push(`视频时长 ${Math.round(duration)}秒 超过5分钟限制`);
+      // 检查时长（>10分钟）
+      if (duration > 600) {
+        issues.push(`视频时长 ${Math.round(duration)}秒 超过10分钟限制`);
         needsProcessing = true;
       }
 
@@ -126,10 +126,10 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
         commands.push('-vf', 'scale=-2:1080');
       }
 
-      // 如果视频时长>5分钟，只处理前5分钟
-      if (videoInfo.duration > 300) {
-        setCurrentStep('截取前5分钟...');
-        commands.push('-t', '300');
+      // 如果视频时长>10分钟，只处理前10分钟
+      if (videoInfo.duration > 600) {
+        setCurrentStep('截取前10分钟...');
+        commands.push('-t', '600');
       }
 
       // 降低码率（如果体积过大）
@@ -165,7 +165,7 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
       // 更新视频信息
       const newInfo: VideoInfo = {
         ...videoInfo,
-        duration: Math.min(videoInfo.duration, 300),
+        duration: Math.min(videoInfo.duration, 600),
         height: Math.min(videoInfo.height, 1080),
         width: videoInfo.height > 1080 ? Math.round(videoInfo.width * 1080 / videoInfo.height) : videoInfo.width,
         size: processedFile.size,
@@ -270,8 +270,8 @@ export default function VideoProcessor({ file, onProcessed, onCancel }: VideoPro
               系统可以自动处理视频以符合检测要求：
             </p>
             <ul className="list-disc list-inside space-y-1 text-sm text-gray-300 mb-4">
-              {videoInfo.duration > 300 && (
-                <li>截取前5分钟内容进行分析</li>
+              {videoInfo.duration > 600 && (
+                <li>截取前10分钟内容进行分析</li>
               )}
               {videoInfo.height > 1080 && (
                 <li>降低分辨率到1080P（保持宽高比）</li>
