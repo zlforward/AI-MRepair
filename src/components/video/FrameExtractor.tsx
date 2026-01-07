@@ -24,7 +24,7 @@ interface DefectFrame {
 
 interface FrameExtractorProps {
   videoUrl: string;
-  defects: Array<{
+  defects?: Array<{
     defect_type: string;
     severity: string;
     start_time: number;
@@ -40,6 +40,7 @@ interface FrameExtractorProps {
       height: number;
     };
   }>;
+  videoId?: string; // 新增：用于从数据库加载
   onFramesExtracted?: (frames: DefectFrame[]) => void;
 }
 
@@ -57,22 +58,55 @@ const SEVERITY_COLORS: Record<string, string> = {
   severe: 'bg-red-500/20 text-red-600 border-red-500/50'
 };
 
-export default function FrameExtractor({ videoUrl, defects, onFramesExtracted }: FrameExtractorProps) {
+export default function FrameExtractor({ videoUrl, defects, videoId, onFramesExtracted }: FrameExtractorProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [frames, setFrames] = useState<DefectFrame[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [selectedFrame, setSelectedFrame] = useState<DefectFrame | null>(null);
   const [progress, setProgress] = useState(0);
+  const [loadedDefects, setLoadedDefects] = useState<typeof defects>([]);
+
+  // 从数据库加载defects（如果提供了videoId）
+  useEffect(() => {
+    const loadDefects = async () => {
+      if (videoId && !defects) {
+        const { getDetectionResultsByVideoId } = await import('@/db/api');
+        const results = await getDetectionResultsByVideoId(videoId);
+        if (results) {
+          setLoadedDefects(results.map(r => ({
+            defect_type: r.defect_type as string,
+            severity: r.severity as string,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            start_frame: r.start_frame,
+            end_frame: r.end_frame,
+            description: r.description || '',
+            confidence: r.confidence || 0,
+            bbox: (r.bbox_x !== null && r.bbox_x !== undefined && 
+                   r.bbox_y !== null && r.bbox_y !== undefined) ? {
+              x: r.bbox_x,
+              y: r.bbox_y,
+              width: r.bbox_width || 0,
+              height: r.bbox_height || 0
+            } : undefined
+          })));
+        }
+      } else if (defects) {
+        setLoadedDefects(defects);
+      }
+    };
+    loadDefects();
+  }, [videoId, defects]);
 
   useEffect(() => {
-    if (videoUrl && defects.length > 0) {
+    if (videoUrl && loadedDefects && loadedDefects.length > 0) {
       extractFrames();
     }
-  }, [videoUrl, defects]);
+  }, [videoUrl, loadedDefects]);
 
   const extractFrames = async () => {
-    if (!videoRef.current || !canvasRef.current) return;
+    if (!videoRef.current || !canvasRef.current || !loadedDefects) return;
 
     setExtracting(true);
     setProgress(0);
@@ -94,11 +128,11 @@ export default function FrameExtractor({ videoUrl, defects, onFramesExtracted }:
     });
 
     const extractedFrames: DefectFrame[] = [];
-    const totalDefects = defects.length;
+    const totalDefects = loadedDefects.length;
 
     // 为每个穿帮提取中间帧
-    for (let i = 0; i < defects.length; i++) {
-      const defect = defects[i];
+    for (let i = 0; i < loadedDefects.length; i++) {
+      const defect = loadedDefects[i];
       const middleTime = (defect.start_time + defect.end_time) / 2;
       const middleFrame = Math.floor((defect.start_frame + defect.end_frame) / 2);
 

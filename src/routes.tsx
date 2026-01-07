@@ -1,7 +1,4 @@
-import HomePage from './pages/HomePage';
-import DetectionPage from './pages/DetectionPage';
-import RepairPage from './pages/RepairPage';
-import ReportPage from './pages/ReportPage';
+import AgentPage from './pages/AgentPage';
 import type { ReactNode } from 'react';
 
 interface RouteConfig {
@@ -13,24 +10,9 @@ interface RouteConfig {
 
 const routes: RouteConfig[] = [
   {
-    name: '首页',
+    name: 'AI Agent',
     path: '/',
-    element: <HomePage />
-  },
-  {
-    name: '检测',
-    path: '/detection',
-    element: <DetectionPage />
-  },
-  {
-    name: '修复与复核',
-    path: '/repair',
-    element: <RepairPage />
-  },
-  {
-    name: '报告',
-    path: '/report',
-    element: <ReportPage />
+    element: <AgentPage />
   }
 ];
 
