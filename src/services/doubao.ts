@@ -20,12 +20,26 @@ export interface DoubaoDetectionResult {
   };
 }
 
+export interface DoubaoApiLog {
+  requestBody: Record<string, unknown>;
+  responseBody?: Record<string, unknown>;
+  requestTime: string;
+  responseTime?: string;
+  duration?: number;
+  status?: number;
+  error?: string;
+}
+
 /**
  * 调用豆包 API 检测视频穿帮
  * @param videoUrl 视频的公网URL（需无防盗链）
+ * @param onLog 日志回调函数
  * @returns 检测结果数组
  */
-export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetectionResult[]> {
+export async function detectVideoDefects(
+  videoUrl: string,
+  onLog?: (log: DoubaoApiLog) => void
+): Promise<DoubaoDetectionResult[]> {
   console.log('=== 豆包API调用开始 ===');
   console.log('视频URL:', videoUrl);
   console.log('API配置:', {
@@ -86,9 +100,17 @@ export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetect
   console.log('=== 请求报文 ===');
   console.log(JSON.stringify(requestBody, null, 2));
 
+  const requestTime = new Date().toISOString();
+  const startTime = Date.now();
+
+  // 初始化日志
+  const apiLog: DoubaoApiLog = {
+    requestBody,
+    requestTime
+  };
+
   try {
     console.log('发送请求到豆包API...');
-    const startTime = Date.now();
     
     const response = await fetch(DOUBAO_API_URL, {
       method: 'POST',
@@ -100,6 +122,12 @@ export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetect
     });
 
     const requestDuration = Date.now() - startTime;
+    const responseTime = new Date().toISOString();
+    
+    apiLog.duration = requestDuration;
+    apiLog.responseTime = responseTime;
+    apiLog.status = response.status;
+
     console.log(`请求耗时: ${requestDuration}ms`);
     console.log('响应状态:', response.status, response.statusText);
     console.log('响应头:', Object.fromEntries(response.headers.entries()));
@@ -109,12 +137,27 @@ export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetect
       console.error('=== API错误响应 ===');
       console.error('状态码:', response.status);
       console.error('错误内容:', errorText);
+      
+      apiLog.error = `${response.status} ${response.statusText}: ${errorText}`;
+      
+      // 调用日志回调
+      if (onLog) {
+        onLog(apiLog);
+      }
+      
       throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
     }
 
     const data = await response.json();
+    apiLog.responseBody = data;
+    
     console.log('=== 响应报文 ===');
     console.log(JSON.stringify(data, null, 2));
+    
+    // 调用日志回调
+    if (onLog) {
+      onLog(apiLog);
+    }
     
     // 解析返回的内容
     const content = data.choices?.[0]?.message?.content;
@@ -158,6 +201,17 @@ export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetect
     console.error('错误类型:', error instanceof Error ? error.constructor.name : typeof error);
     console.error('错误信息:', error instanceof Error ? error.message : String(error));
     console.error('错误堆栈:', error instanceof Error ? error.stack : '无堆栈信息');
+    
+    // 更新错误日志
+    if (!apiLog.error) {
+      apiLog.error = error instanceof Error ? error.message : String(error);
+    }
+    
+    // 调用日志回调
+    if (onLog) {
+      onLog(apiLog);
+    }
+    
     throw error;
   }
 }

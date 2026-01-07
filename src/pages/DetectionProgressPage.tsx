@@ -4,7 +4,10 @@ import MainLayout from '@/components/layouts/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
-import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Loader2, CheckCircle2, AlertCircle, Terminal, ArrowRight, ArrowLeft } from 'lucide-react';
 import { getVideoById, createDetectionResults, updateVideoStatus } from '@/db/api';
 import { detectVideoDefects } from '@/services/doubao';
 import type { Video, DetectionResult } from '@/types/types';
@@ -20,6 +23,17 @@ export default function DetectionProgressPage() {
   const [currentStep, setCurrentStep] = useState('正在解析视频...');
   const [errorMessage, setErrorMessage] = useState('');
   const [useRealAPI, setUseRealAPI] = useState(true); // 默认使用真实API
+  
+  // API日志状态
+  const [apiLogs, setApiLogs] = useState<{
+    requestBody?: Record<string, unknown>;
+    responseBody?: Record<string, unknown>;
+    requestTime?: string;
+    responseTime?: string;
+    duration?: number;
+    status?: number;
+    error?: string;
+  }>({});
 
   useEffect(() => {
     if (!videoId) {
@@ -105,7 +119,10 @@ export default function DetectionProgressPage() {
       
       // 调用豆包API检测
       console.log('调用 detectVideoDefects 函数...');
-      const results = await detectVideoDefects(videoUrl);
+      const results = await detectVideoDefects(videoUrl, (log) => {
+        // 更新API日志状态
+        setApiLogs(log);
+      });
       
       console.log('=== 豆包API返回结果 ===');
       console.log('检测到的问题数量:', results.length);
@@ -361,6 +378,87 @@ export default function DetectionProgressPage() {
               )}
             </CardContent>
           </Card>
+
+          {/* API调用日志展示 */}
+          {useRealAPI && Object.keys(apiLogs).length > 0 && (
+            <Card className="bg-muted/30">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Terminal className="w-5 h-5" />
+                  豆包API调用日志
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* 请求信息 */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      请求时间
+                    </Badge>
+                    <span className="text-sm text-muted-foreground">
+                      {apiLogs.requestTime ? new Date(apiLogs.requestTime).toLocaleString('zh-CN') : '-'}
+                    </span>
+                  </div>
+                  {apiLogs.status && (
+                    <div className="flex items-center gap-2">
+                      <Badge 
+                        variant={apiLogs.status === 200 ? 'default' : 'destructive'} 
+                        className="text-xs"
+                      >
+                        状态码: {apiLogs.status}
+                      </Badge>
+                      {apiLogs.duration && (
+                        <span className="text-sm text-muted-foreground">
+                          耗时: {apiLogs.duration}ms
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 请求报文 */}
+                {apiLogs.requestBody && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <ArrowRight className="w-4 h-4 text-primary" />
+                      <span className="text-sm font-medium">请求报文</span>
+                    </div>
+                    <ScrollArea className="h-[300px] w-full rounded-md border border-border bg-background/50">
+                      <pre className="p-4 text-xs">
+                        <code>{JSON.stringify(apiLogs.requestBody, null, 2)}</code>
+                      </pre>
+                    </ScrollArea>
+                  </div>
+                )}
+
+                {/* 响应报文 */}
+                {apiLogs.responseBody && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <ArrowLeft className="w-4 h-4 text-tech-green" />
+                      <span className="text-sm font-medium">响应报文</span>
+                    </div>
+                    <ScrollArea className="h-[300px] w-full rounded-md border border-border bg-background/50">
+                      <pre className="p-4 text-xs">
+                        <code>{JSON.stringify(apiLogs.responseBody, null, 2)}</code>
+                      </pre>
+                    </ScrollArea>
+                  </div>
+                )}
+
+                {/* 错误信息 */}
+                {apiLogs.error && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>API调用错误</AlertTitle>
+                    <AlertDescription className="text-xs font-mono">
+                      {apiLogs.error}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* 检测说明 */}
           <Card className="bg-muted/50">
