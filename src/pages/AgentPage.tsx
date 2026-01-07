@@ -577,7 +577,7 @@ export default function AgentPage() {
                           或点击选择文件，支持 MP4、MOV、AVI、MKV 格式
                         </p>
                         <p className="text-sm text-gray-400">
-                          建议：≤10分钟、≤2GB、≤1080P
+                          建议：≤5分钟、≤2GB、≤1080P
                         </p>
                       </div>
                     </div>

@@ -114,132 +114,156 @@ export async function detectVideoDefects(
   try {
     console.log('发送请求到豆包API...');
     
-    const response = await fetch(DOUBAO_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${DOUBAO_API_KEY}`
-      },
-      body: JSON.stringify(requestBody)
-    });
-
-    const requestDuration = Date.now() - startTime;
-    const responseTime = new Date().toISOString();
+    // 创建AbortController用于超时控制
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 600000); // 10分钟超时
     
-    apiLog.duration = requestDuration;
-    apiLog.responseTime = responseTime;
-    apiLog.status = response.status;
+    try {
+      const response = await fetch(DOUBAO_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${DOUBAO_API_KEY}`
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal
+      });
 
-    console.log(`请求耗时: ${requestDuration}ms`);
-    console.log('响应状态:', response.status, response.statusText);
-    console.log('响应头:', Object.fromEntries(response.headers.entries()));
+      clearTimeout(timeoutId); // 清除超时定时器
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('=== API错误响应 ===');
-      console.error('状态码:', response.status);
-      console.error('错误内容:', errorText);
+      const requestDuration = Date.now() - startTime;
+      const responseTime = new Date().toISOString();
       
-      apiLog.error = `${response.status} ${response.statusText}: ${errorText}`;
+      apiLog.duration = requestDuration;
+      apiLog.responseTime = responseTime;
+      apiLog.status = response.status;
+
+      console.log(`请求耗时: ${requestDuration}ms`);
+      console.log('响应状态:', response.status, response.statusText);
+      console.log('响应头:', Object.fromEntries(response.headers.entries()));
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('=== API错误响应 ===');
+        console.error('状态码:', response.status);
+        console.error('错误内容:', errorText);
+        
+        apiLog.error = `${response.status} ${response.statusText}: ${errorText}`;
+        
+        // 调用日志回调
+        if (onLog) {
+          onLog(apiLog);
+        }
+        
+        throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
+      }
+
+      // 处理流式响应
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let fullContent = '';
+
+      if (reader) {
+        console.log('开始读取流式响应...');
+        
+        while (true) {
+          const { done, value } = await reader.read();
+          
+          if (done) {
+            console.log('流式响应读取完成');
+            break;
+          }
+          
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              
+              if (data === '[DONE]') {
+                console.log('收到结束标记');
+                continue;
+              }
+              
+              try {
+                const parsed = JSON.parse(data);
+                const content = parsed.choices?.[0]?.delta?.content || '';
+                fullContent += content;
+              } catch (e) {
+                // 忽略解析错误
+              }
+            }
+          }
+        }
+      }
+
+      console.log('=== 完整响应内容 ===');
+      console.log(fullContent);
+      
+      // 构造响应体用于日志
+      apiLog.responseBody = {
+        content: fullContent,
+        stream: true
+      };
       
       // 调用日志回调
       if (onLog) {
         onLog(apiLog);
       }
       
-      throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
-    }
+      // 解析返回的内容
+      if (!fullContent) {
+        console.error('API返回内容为空');
+        throw new Error('API返回内容为空');
+      }
 
-    // 处理流式响应
-    const reader = response.body?.getReader();
-    const decoder = new TextDecoder();
-    let fullContent = '';
+      console.log('=== API返回内容 ===');
+      console.log(fullContent);
 
-    if (reader) {
-      console.log('开始读取流式响应...');
+      // 尝试从返回内容中提取JSON
+      let parsedResult;
+      try {
+        // 如果返回的是纯JSON
+        parsedResult = JSON.parse(fullContent);
+        console.log('成功解析JSON格式响应');
+      } catch {
+        // 如果返回的是包含JSON的文本，尝试提取
+        console.log('尝试从文本中提取JSON...');
+        const jsonMatch = fullContent.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsedResult = JSON.parse(jsonMatch[0]);
+          console.log('成功从文本中提取JSON');
+        } else {
+          console.error('无法从返回内容中解析JSON');
+          throw new Error('无法从返回内容中解析JSON');
+        }
+      }
+
+      console.log('=== 解析后的检测结果 ===');
+      console.log(JSON.stringify(parsedResult, null, 2));
+
+      const defects = parsedResult.defects || [];
+      console.log(`检测到 ${defects.length} 个穿帮问题`);
+      console.log('=== 豆包API调用结束 ===');
+
+      return defects;
       
-      while (true) {
-        const { done, value } = await reader.read();
-        
-        if (done) {
-          console.log('流式响应读取完成');
-          break;
+    } catch (fetchError) {
+      clearTimeout(timeoutId); // 确保清除超时定时器
+      
+      // 处理超时错误
+      if (fetchError instanceof Error && fetchError.name === 'AbortError') {
+        const timeoutError = new Error('API调用超时（10分钟），请尝试使用较短的视频或联系技术支持');
+        apiLog.error = timeoutError.message;
+        if (onLog) {
+          onLog(apiLog);
         }
-        
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n');
-        
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            
-            if (data === '[DONE]') {
-              console.log('收到结束标记');
-              continue;
-            }
-            
-            try {
-              const parsed = JSON.parse(data);
-              const content = parsed.choices?.[0]?.delta?.content || '';
-              fullContent += content;
-            } catch (e) {
-              // 忽略解析错误
-            }
-          }
-        }
+        throw timeoutError;
       }
+      
+      throw fetchError;
     }
-
-    console.log('=== 完整响应内容 ===');
-    console.log(fullContent);
-    
-    // 构造响应体用于日志
-    apiLog.responseBody = {
-      content: fullContent,
-      stream: true
-    };
-    
-    // 调用日志回调
-    if (onLog) {
-      onLog(apiLog);
-    }
-    
-    // 解析返回的内容
-    if (!fullContent) {
-      console.error('API返回内容为空');
-      throw new Error('API返回内容为空');
-    }
-
-    console.log('=== API返回内容 ===');
-    console.log(fullContent);
-
-    // 尝试从返回内容中提取JSON
-    let parsedResult;
-    try {
-      // 如果返回的是纯JSON
-      parsedResult = JSON.parse(fullContent);
-      console.log('成功解析JSON格式响应');
-    } catch {
-      // 如果返回的是包含JSON的文本，尝试提取
-      console.log('尝试从文本中提取JSON...');
-      const jsonMatch = fullContent.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        parsedResult = JSON.parse(jsonMatch[0]);
-        console.log('成功从文本中提取JSON');
-      } else {
-        console.error('无法从返回内容中解析JSON');
-        throw new Error('无法从返回内容中解析JSON');
-      }
-    }
-
-    console.log('=== 解析后的检测结果 ===');
-    console.log(JSON.stringify(parsedResult, null, 2));
-
-    const defects = parsedResult.defects || [];
-    console.log(`检测到 ${defects.length} 个穿帮问题`);
-    console.log('=== 豆包API调用结束 ===');
-
-    return defects;
   } catch (error) {
     console.error('=== 豆包API调用失败 ===');
     console.error('错误类型:', error instanceof Error ? error.constructor.name : typeof error);
