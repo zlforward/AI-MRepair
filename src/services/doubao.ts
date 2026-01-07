@@ -26,26 +26,27 @@ export interface DoubaoDetectionResult {
  * @returns 检测结果数组
  */
 export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetectionResult[]> {
-  try {
-    const response = await fetch(DOUBAO_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${DOUBAO_API_KEY}`
-      },
-      body: JSON.stringify({
-        model: DOUBAO_MODEL,
-        messages: [
+  console.log('=== 豆包API调用开始 ===');
+  console.log('视频URL:', videoUrl);
+  console.log('API配置:', {
+    url: DOUBAO_API_URL,
+    model: DOUBAO_MODEL,
+    apiKey: DOUBAO_API_KEY ? `${DOUBAO_API_KEY.substring(0, 10)}...` : '未配置'
+  });
+
+  const requestBody = {
+    model: DOUBAO_MODEL,
+    messages: [
+      {
+        role: 'user',
+        content: [
           {
-            role: 'user',
-            content: [
-              {
-                type: 'video_url',
-                video_url: videoUrl
-              },
-              {
-                type: 'text',
-                text: `请检测该视频中的穿帮镜头，并以JSON格式输出结果。要求：
+            type: 'video_url',
+            video_url: videoUrl
+          },
+          {
+            type: 'text',
+            text: `请检测该视频中的穿帮镜头，并以JSON格式输出结果。要求：
 1. 检测物理规则违背（运动轨迹、光影一致性、力学状态）
 2. 检测时空逻辑问题（不符合场景的元素）
 3. 检测道具着装一致性问题
@@ -73,48 +74,90 @@ export async function detectVideoDefects(videoUrl: string): Promise<DoubaoDetect
     }
   ]
 }`
-              }
-            ]
           }
-        ],
-        temperature: 0.1,
-        max_tokens: 4000,
-        stream: false
-      })
+        ]
+      }
+    ],
+    temperature: 0.1,
+    max_tokens: 4000,
+    stream: false
+  };
+
+  console.log('=== 请求报文 ===');
+  console.log(JSON.stringify(requestBody, null, 2));
+
+  try {
+    console.log('发送请求到豆包API...');
+    const startTime = Date.now();
+    
+    const response = await fetch(DOUBAO_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${DOUBAO_API_KEY}`
+      },
+      body: JSON.stringify(requestBody)
     });
+
+    const requestDuration = Date.now() - startTime;
+    console.log(`请求耗时: ${requestDuration}ms`);
+    console.log('响应状态:', response.status, response.statusText);
+    console.log('响应头:', Object.fromEntries(response.headers.entries()));
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('豆包API调用失败:', errorText);
-      throw new Error(`API调用失败: ${response.status} ${response.statusText}`);
+      console.error('=== API错误响应 ===');
+      console.error('状态码:', response.status);
+      console.error('错误内容:', errorText);
+      throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
     }
 
     const data = await response.json();
+    console.log('=== 响应报文 ===');
+    console.log(JSON.stringify(data, null, 2));
     
     // 解析返回的内容
     const content = data.choices?.[0]?.message?.content;
     if (!content) {
+      console.error('API返回内容为空');
       throw new Error('API返回内容为空');
     }
+
+    console.log('=== API返回内容 ===');
+    console.log(content);
 
     // 尝试从返回内容中提取JSON
     let parsedResult;
     try {
       // 如果返回的是纯JSON
       parsedResult = JSON.parse(content);
+      console.log('成功解析JSON格式响应');
     } catch {
       // 如果返回的是包含JSON的文本，尝试提取
+      console.log('尝试从文本中提取JSON...');
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         parsedResult = JSON.parse(jsonMatch[0]);
+        console.log('成功从文本中提取JSON');
       } else {
+        console.error('无法从返回内容中解析JSON');
         throw new Error('无法从返回内容中解析JSON');
       }
     }
 
-    return parsedResult.defects || [];
+    console.log('=== 解析后的检测结果 ===');
+    console.log(JSON.stringify(parsedResult, null, 2));
+
+    const defects = parsedResult.defects || [];
+    console.log(`检测到 ${defects.length} 个穿帮问题`);
+    console.log('=== 豆包API调用结束 ===');
+
+    return defects;
   } catch (error) {
-    console.error('检测视频穿帮失败:', error);
+    console.error('=== 豆包API调用失败 ===');
+    console.error('错误类型:', error instanceof Error ? error.constructor.name : typeof error);
+    console.error('错误信息:', error instanceof Error ? error.message : String(error));
+    console.error('错误堆栈:', error instanceof Error ? error.stack : '无堆栈信息');
     throw error;
   }
 }

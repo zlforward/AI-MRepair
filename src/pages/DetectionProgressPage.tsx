@@ -77,50 +77,84 @@ export default function DetectionProgressPage() {
     setProgress(10);
 
     try {
+      console.log('=== 开始真实API检测 ===');
+      console.log('视频信息:', {
+        id: videoData.id,
+        filename: videoData.filename,
+        storage_path: videoData.storage_path,
+        format: videoData.format,
+        file_size: videoData.file_size
+      });
+
       // 注意：这里需要视频的公网URL
       // 在实际应用中，应该将视频上传到云存储并获取公网URL
       const videoUrl = videoData.storage_path || '';
       
+      console.log('检查视频URL有效性...');
+      console.log('视频URL:', videoUrl);
+      
       if (!videoUrl.startsWith('http')) {
-        throw new Error('视频URL无效，需要公网可访问的URL');
+        const errorMsg = '视频URL无效，需要公网可访问的URL';
+        console.error(errorMsg);
+        console.error('当前URL:', videoUrl);
+        throw new Error(errorMsg);
       }
 
+      console.log('✓ 视频URL有效，开始调用豆包API');
       setProgress(30);
       
       // 调用豆包API检测
+      console.log('调用 detectVideoDefects 函数...');
       const results = await detectVideoDefects(videoUrl);
+      
+      console.log('=== 豆包API返回结果 ===');
+      console.log('检测到的问题数量:', results.length);
+      console.log('详细结果:', JSON.stringify(results, null, 2));
       
       setProgress(80);
       setCurrentStep('正在保存检测结果...');
 
       // 转换并保存结果
-      const detectionResults: Omit<DetectionResult, 'id' | 'created_at'>[] = results.map(result => ({
-        video_id: videoData.id,
-        defect_type: result.defect_type,
-        severity: result.severity,
-        start_frame: result.start_frame,
-        end_frame: result.end_frame,
-        start_time: result.start_time,
-        end_time: result.end_time,
-        bbox_x: result.bbox?.x,
-        bbox_y: result.bbox?.y,
-        bbox_width: result.bbox?.width,
-        bbox_height: result.bbox?.height,
-        description: result.description,
-        confidence: result.confidence,
-        status: 'detected'
-      }));
+      const detectionResults: Omit<DetectionResult, 'id' | 'created_at'>[] = results.map((result, index) => {
+        console.log(`处理第 ${index + 1} 个检测结果:`, result);
+        return {
+          video_id: videoData.id,
+          defect_type: result.defect_type,
+          severity: result.severity,
+          start_frame: result.start_frame,
+          end_frame: result.end_frame,
+          start_time: result.start_time,
+          end_time: result.end_time,
+          bbox_x: result.bbox?.x,
+          bbox_y: result.bbox?.y,
+          bbox_width: result.bbox?.width,
+          bbox_height: result.bbox?.height,
+          description: result.description,
+          confidence: result.confidence,
+          status: 'detected'
+        };
+      });
+
+      console.log('转换后的数据库记录:', JSON.stringify(detectionResults, null, 2));
 
       if (detectionResults.length > 0) {
+        console.log('保存检测结果到数据库...');
         await createDetectionResults(detectionResults);
+        console.log('✓ 检测结果已保存');
+      } else {
+        console.log('⚠ 未检测到任何问题，不保存结果');
       }
 
       setProgress(100);
       setCurrentStep('检测完成！');
+      console.log('=== 真实API检测完成 ===');
     } catch (error) {
-      console.error('豆包API检测失败:', error);
+      console.error('=== 豆包API检测失败 ===');
+      console.error('错误详情:', error);
+      
       // 如果API调用失败，回退到模拟检测
-      console.log('回退到模拟检测模式');
+      console.log('⚠ 检测失败，回退到模拟检测模式');
+      console.log('失败原因:', error instanceof Error ? error.message : String(error));
       await simulateDetection(videoData);
     }
   };

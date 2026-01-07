@@ -55,8 +55,9 @@
 ✅ 视频云存储功能已实现（Supabase Storage）
 ✅ 支持真实视频上传并获取公网URL
 ✅ 默认使用真实API进行检测，支持自动降级
+✅ 完整的API调用日志系统（输入输出报文可见）
 ✅ 代码通过 lint 检查
-✅ 文档完善（README.md + DOUBAO_API.md）
+✅ 文档完善（README.md + DOUBAO_API.md + API_DEBUG_GUIDE.md）
 
 ## 真实检测功能说明
 
@@ -80,8 +81,18 @@
 - 默认启用真实API检测（useRealAPI=true）
 - 自动降级：API失败时回退到模拟检测
 
+### API调用日志
+- **完整的输入输出报文**：在浏览器Console中可见
+- **请求报文**：包含model、messages、temperature等完整参数
+- **响应报文**：包含choices、usage等完整响应
+- **详细日志**：包含API配置、请求状态、耗时、错误信息等
+- **查看方法**：按F12打开开发者工具 → Console标签
+- **文档**：docs/API_DEBUG_GUIDE.md
+
 ### 关键文件
 - VideoUploader.tsx：实现真实上传到云端
 - DetectionProgressPage.tsx：调用豆包API进行检测
-- doubao.ts：豆包API服务封装
+- doubao.ts：豆包API服务封装（含详细日志）
+- ApiDebugLog.tsx：API调试日志组件
 - docs/DOUBAO_API.md：完整的API集成文档
+- docs/API_DEBUG_GUIDE.md：API调试指南
