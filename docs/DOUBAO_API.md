@@ -45,6 +45,42 @@ VITE_DOUBAO_MODEL=doubao-seed-1-8-251228
 VITE_DOUBAO_API_URL=https://ark.cn-beijing.volces.com/api/v3/chat/completions
 ```
 
+### API调用示例（curl命令）
+
+```bash
+curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer 684dd00f-7035-4642-8428-8d42389e2c10" \
+  -d '{
+    "model": "doubao-seed-1-8-251228",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://your-domain.com/your-video.mp4"
+            }
+          },
+          {
+            "type": "text",
+            "text": "请检测该视频中的穿帮镜头..."
+          }
+        ]
+      }
+    ],
+    "temperature": 0.1,
+    "max_tokens": 4000,
+    "stream": false
+  }'
+```
+
+**格式说明：**
+- `content`是数组，包含`video_url`和`text`两个元素
+- `video_url`必须是对象：`{"url": "..."}`，不能直接传字符串
+- 参考官方图片API格式，视频API使用相同结构
+
 ## 核心代码
 
 ### 视频上传（VideoUploader.tsx）

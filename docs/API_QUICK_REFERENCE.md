@@ -2,8 +2,38 @@
 
 ## 正确的API调用格式
 
-### 视频检测
+### 视频检测（参考官方格式）
 
+```bash
+curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer 684dd00f-7035-4642-8428-8d42389e2c10" \
+  -d '{
+    "model": "doubao-seed-1-8-251228",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          },
+          {
+            "type": "text",
+            "text": "请检测该视频中的穿帮镜头..."
+          }
+        ]
+      }
+    ],
+    "temperature": 0.1,
+    "max_tokens": 4000,
+    "stream": false
+  }'
+```
+
+**JSON格式：**
 ```json
 {
   "model": "doubao-seed-1-8-251228",
@@ -30,8 +60,35 @@
 }
 ```
 
-### 图片分析
+### 图片分析（官方示例）
 
+```bash
+curl https://ark.cn-beijing.volces.com/api/v3/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer 684dd00f-7035-4642-8428-8d42389e2c10" \
+  -d '{
+    "model": "doubao-seed-1-8-251228",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://ark-project.tos-cn-beijing.ivolces.com/images/view.jpeg"
+            }
+          },
+          {
+            "type": "text",
+            "text": "图片主要讲了什么?"
+          }
+        ]
+      }
+    ]
+  }'
+```
+
+**JSON格式：**
 ```json
 {
   "model": "doubao-seed-1-8-251228",
