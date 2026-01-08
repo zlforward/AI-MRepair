@@ -207,6 +207,30 @@ export default function AgentPage() {
     setApiLogs([]);
 
     try {
+       const requestBodyPreview = {
+        model: import.meta.env.VITE_DOUBAO_MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'video_url',
+                video_url: { url: videoUrl }
+              },
+              {
+                type: 'text',
+                text: '请检测该视频中的穿帮镜头，并以JSON格式输出结果。'
+              }
+            ]
+          }
+        ],
+        temperature: 0.1,
+        stream: true
+      };
+      setApiLogs(prev => [
+        ...prev,
+        { requestBody: requestBodyPreview, requestTime: new Date().toISOString() }
+      ]);
       const defects = await detectVideoDefects(videoUrl, (log) => {
         setApiLogs(prev => [...prev, log]);
       });
@@ -528,19 +552,49 @@ export default function AgentPage() {
                 </CardHeader>
                 <CardContent>
                   <ScrollArea className="h-64">
-                    <div className="space-y-2 text-xs font-mono">
+                    <div className="space-y-3 text-xs font-mono">
                       {apiLogs.map((log, idx) => (
-                        <div key={idx} className="p-2 rounded bg-white/5 border border-white/10">
-                          <div className="flex items-center gap-2 mb-1">
-                            <Badge variant="outline" className="text-xs border-white/20 text-gray-300">{log.requestTime}</Badge>
+                        <div key={idx} className="p-3 rounded bg-white/5 border border-white/10">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Badge variant="outline" className="text-xs border-white/20 text-gray-300">
+                              {log.requestTime}
+                            </Badge>
                             {log.status && (
                               <Badge className={log.status === 200 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}>
                                 {log.status}
                               </Badge>
                             )}
+                            {typeof log.duration === 'number' && (
+                              <Badge variant="secondary">耗时: {log.duration}ms</Badge>
+                            )}
                           </div>
+
+                          {log.requestBody && (
+                            <div className="mb-2">
+                              <div className="text-gray-300 mb-1">请求报文</div>
+                              <div className="rounded border border-white/10 bg-white/5 p-2">
+                                <pre className="whitespace-pre-wrap break-words">
+                                  {JSON.stringify(log.requestBody, null, 2)}
+                                </pre>
+                              </div>
+                            </div>
+                          )}
+
+                          {log.responseBody && (
+                            <div className="mb-2">
+                              <div className="text-gray-300 mb-1">响应报文</div>
+                              <div className="rounded border border-white/10 bg-white/5 p-2">
+                                <pre className="whitespace-pre-wrap break-words">
+                                  {JSON.stringify(log.responseBody, null, 2)}
+                                </pre>
+                              </div>
+                            </div>
+                          )}
+
                           {log.error && (
-                            <p className="text-red-400">{log.error}</p>
+                            <Alert>
+                              <AlertDescription className="text-red-400">{log.error}</AlertDescription>
+                            </Alert>
                           )}
                         </div>
                       ))}

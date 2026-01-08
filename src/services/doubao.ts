@@ -3,6 +3,41 @@ const DOUBAO_API_KEY = import.meta.env.VITE_DOUBAO_API_KEY;
 const DOUBAO_MODEL = import.meta.env.VITE_DOUBAO_MODEL;
 const DOUBAO_API_URL = import.meta.env.VITE_DOUBAO_API_URL;
 
+async function preflightVideoUrl(url: string) {
+  const MAX_SIZE_BYTES = 500 * 1024 * 1024;
+  if (!/^https?:\/\//i.test(url)) {
+    return { ok: false, reason: 'URL必须是HTTP或HTTPS可公开访问地址' };
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-1', 'Cache-Control': 'no-cache' },
+    });
+    if (!res.ok && res.status !== 206) {
+      return { ok: false, reason: `视频URL不可达，HTTP ${res.status}` };
+    }
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('video')) {
+      return { ok: false, reason: 'Content-Type非视频类型' };
+    }
+    let size = 0;
+    const cl = res.headers.get('content-length');
+    if (cl) {
+      size = Number(cl);
+    } else {
+      const cr = res.headers.get('content-range');
+      const total = cr?.split('/')?.[1];
+      size = total ? Number(total) : 0;
+    }
+    if (size && size > MAX_SIZE_BYTES) {
+      return { ok: false, reason: '视频文件过大，建议≤500MB' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: '无法访问视频URL或跨域受限' };
+  }
+}
+
 export interface DoubaoDetectionResult {
   defect_type: 'physics' | 'temporal' | 'props' | 'compositing' | 'audio_sync';
   severity: 'minor' | 'moderate' | 'severe';
@@ -30,39 +65,7 @@ export interface DoubaoApiLog {
   error?: string;
 }
 
-/**
- * 调用豆包 API 检测视频穿帮
- * @param videoUrl 视频的公网URL（需无防盗链）
- * @param onLog 日志回调函数
- * @returns 检测结果数组
- */
-export async function detectVideoDefects(
-  videoUrl: string,
-  onLog?: (log: DoubaoApiLog) => void
-): Promise<DoubaoDetectionResult[]> {
-  console.log('=== 豆包API调用开始 ===');
-  console.log('视频URL:', videoUrl);
-  console.log('API配置:', {
-    url: DOUBAO_API_URL,
-    model: DOUBAO_MODEL,
-    apiKey: DOUBAO_API_KEY ? `${DOUBAO_API_KEY.substring(0, 10)}...` : '未配置'
-  });
-
-  const requestBody = {
-    model: DOUBAO_MODEL,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'video_url',
-            video_url: {
-              url: videoUrl  // 注意：video_url是对象，包含url字段
-            }
-          },
-          {
-            type: 'text',
-            text: `请检测该视频中的穿帮镜头，并以JSON格式输出结果。要求：
+const PROMPT_TEXT = `请检测该视频中的穿帮镜头，并以JSON格式输出结果。要求：
 1. 检测物理规则违背（运动轨迹、光影一致性、力学状态）
 2. 检测时空逻辑问题（不符合场景的元素）
 3. 检测道具着装一致性问题
@@ -89,14 +92,178 @@ export async function detectVideoDefects(
       }
     }
   ]
-}`
+}`;
+
+async function urlToBase64(url: string): Promise<string> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (error) {
+    throw new Error(`视频转Base64失败: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+const ARK_BASE_URL = 'https://ark.cn-beijing.volces.com/api/v3';
+const FILES_API_URL = `${ARK_BASE_URL}/files`;
+const RESPONSES_API_URL = `${ARK_BASE_URL}/responses`;
+
+async function uploadVideoViaFilesAPI(videoUrl: string, onLog?: (log: DoubaoApiLog) => void): Promise<string> {
+  if (onLog) {
+    onLog({ requestBody: { method: 'files_api', step: 'upload_start', videoUrl, preprocess: { fps: 0.3 } }, requestTime: new Date().toISOString() });
+  }
+  const fetchResp = await fetch(videoUrl);
+  if (!fetchResp.ok) throw new Error(`下载视频失败: ${fetchResp.status} ${fetchResp.statusText}`);
+  const blob = await fetchResp.blob();
+  const form = new FormData();
+  form.append('file', blob, 'video.mp4');
+  form.append('purpose', 'user_data');
+  form.append('preprocess_configs[video][fps]', String(0.3));
+  const uploadResp = await fetch(FILES_API_URL, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${DOUBAO_API_KEY}` },
+    body: form
+  });
+  if (!uploadResp.ok) {
+    const t = await uploadResp.text();
+    throw new Error(`Files API上传失败: ${uploadResp.status} ${t}`);
+  }
+  const uploadData = await uploadResp.json();
+  const fileId = uploadData?.id;
+  if (!fileId) throw new Error('Files API未返回file_id');
+  let status = uploadData?.status;
+  const startPoll = Date.now();
+  while (status === 'processing') {
+    await new Promise((r) => setTimeout(r, 1500));
+    const statResp = await fetch(`${FILES_API_URL}/${fileId}`, { headers: { 'Authorization': `Bearer ${DOUBAO_API_KEY}` } });
+    if (!statResp.ok) break;
+    const statData = await statResp.json();
+    status = statData?.status;
+    if (Date.now() - startPoll > 60000) throw new Error('Files API处理超时');
+  }
+  if (onLog) {
+    onLog({ requestBody: { method: 'files_api', step: 'upload_done', fileId, status }, requestTime: new Date().toISOString() });
+  }
+  return fileId as string;
+}
+
+async function detectViaResponsesAPI(fileId: string, onLog?: (log: DoubaoApiLog) => void): Promise<DoubaoDetectionResult[]> {
+  const body = {
+    model: DOUBAO_MODEL,
+    input: [
+      {
+        role: 'user',
+        content: [
+          { type: 'input_video', file_id: fileId },
+          { type: 'input_text', text: PROMPT_TEXT }
+        ]
+      }
+    ],
+    stream: false,
+    store: false
+  };
+  if (onLog) {
+    onLog({ requestBody: { method: 'responses_api', ...body }, requestTime: new Date().toISOString() });
+  }
+  const resp = await fetch(RESPONSES_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${DOUBAO_API_KEY}`
+    },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) {
+    const t = await resp.text();
+    if (onLog) {
+      onLog({ requestBody: { method: 'responses_api_failed' }, requestTime: new Date().toISOString(), error: `${resp.status} ${t}` });
+    }
+    throw new Error(`Responses API失败: ${resp.status} ${t}`);
+  }
+  const json = await resp.json();
+  if (onLog) {
+    onLog({ responseBody: json, requestTime: new Date().toISOString(), responseTime: new Date().toISOString(), status: 200 });
+  }
+  let text = json?.output_text || json?.response?.output_text || '';
+  if (!text) {
+    const out = json?.output || json?.response?.output || json?.response?.output_items || [];
+    if (Array.isArray(out)) {
+      for (const item of out) {
+        if (typeof item?.text === 'string') text += item.text;
+        if (Array.isArray(item?.content)) {
+          for (const c of item.content) {
+            if (typeof c?.text === 'string') text += c.text;
           }
+        }
+      }
+    }
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    const m = typeof text === 'string' ? text.match(/\{[\s\S]*\}/) : null;
+    if (m) parsed = JSON.parse(m[0]);
+  }
+  const defects = parsed?.defects || [];
+  if (!Array.isArray(defects)) throw new Error('Responses API返回不包含defects');
+  return defects as DoubaoDetectionResult[];
+}
+
+/**
+ * 调用豆包 API 检测视频穿帮
+ * @param videoUrl 视频的公网URL（需无防盗链）
+ * @param onLog 日志回调函数
+ * @returns 检测结果数组
+ */
+export async function detectVideoDefects(
+  videoUrl: string,
+  onLog?: (log: DoubaoApiLog) => void
+): Promise<DoubaoDetectionResult[]> {
+  const preflight = await preflightVideoUrl(videoUrl);
+  if (!preflight.ok) {
+    throw new Error(preflight.reason || '视频URL预检失败');
+  }
+  console.log('=== 豆包API调用开始 ===');
+  console.log('视频URL:', videoUrl);
+  console.log('API配置:', {
+    url: DOUBAO_API_URL,
+    model: DOUBAO_MODEL,
+    apiKey: DOUBAO_API_KEY ? `${DOUBAO_API_KEY.substring(0, 10)}...` : '未配置'
+  });
+
+  // 优先走Files API + Responses API
+  try {
+    const fileId = await uploadVideoViaFilesAPI(videoUrl, onLog);
+    const defects = await detectViaResponsesAPI(fileId, onLog);
+    console.log(`Responses API检测到 ${defects.length} 个穿帮问题`);
+    return defects;
+  } catch (e) {
+    console.warn('Files/Responses路径失败，回退到Chat Completions');
+    if (onLog) {
+      onLog({ requestBody: { method: 'fallback_to_chat' }, requestTime: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  let requestBody = {
+    model: DOUBAO_MODEL,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'video_url', video_url: { url: videoUrl } },
+          { type: 'text', text: PROMPT_TEXT }
         ]
       }
     ],
     temperature: 0.1,
-    max_tokens: 4000,
-    stream: true  // 使用流式输出
+    stream: true
   };
 
   console.log('=== 请求报文 ===');
@@ -110,11 +277,15 @@ export async function detectVideoDefects(
     requestBody,
     requestTime
   };
+  if (onLog) {
+    onLog(apiLog);
+  }
 
+  let response: Response;
   try {
     console.log('发送请求到豆包API...');
     
-    const response = await fetch(DOUBAO_API_URL, {
+    response = await fetch(DOUBAO_API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -122,6 +293,74 @@ export async function detectVideoDefects(
       },
       body: JSON.stringify(requestBody)
     });
+
+    // 检查是否超时，如果超时则尝试Base64
+    if (!response.ok && response.status === 400) {
+      const errorText = await response.text();
+      // 检查超时相关的错误信息
+      if (errorText.includes('Timeout') || errorText.includes('timeout')) {
+        console.warn('视频URL处理超时，尝试切换Base64模式...');
+        
+        // 更新日志
+        if (onLog) {
+           onLog({
+             ...apiLog,
+             status: 400,
+             error: 'URL超时，切换Base64重试'
+           });
+        }
+
+        const base64Url = await urlToBase64(videoUrl);
+        
+        // 更新请求体
+        requestBody = {
+          ...requestBody,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'video_url', video_url: { url: base64Url } },
+                { type: 'text', text: PROMPT_TEXT }
+              ]
+            }
+          ]
+        };
+
+        // 重新记录日志（截断Base64）
+        if (onLog) {
+           const logBody = JSON.parse(JSON.stringify(requestBody));
+           if (logBody.messages?.[0]?.content?.[0]?.video_url?.url) {
+             logBody.messages[0].content[0].video_url.url = 'data:video/mp4;base64,...(truncated)';
+           }
+           onLog({
+             requestBody: logBody,
+             requestTime: new Date().toISOString(),
+             error: undefined
+           });
+        }
+
+        // 重试请求
+        response = await fetch(DOUBAO_API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${DOUBAO_API_KEY}`
+          },
+          body: JSON.stringify(requestBody)
+        });
+      } else {
+        // 如果不是超时错误，恢复errorText以便后续抛出
+        console.error('=== API错误响应 ===');
+        console.error('状态码:', response.status);
+        console.error('错误内容:', errorText);
+        
+        apiLog.status = response.status;
+        apiLog.error = `${response.status} ${response.statusText}: ${errorText}`;
+        if (onLog) onLog(apiLog);
+        
+        throw new Error(`API调用失败: ${response.status} ${response.statusText}\n${errorText}`);
+      }
+    }
 
     const requestDuration = Date.now() - startTime;
     const responseTime = new Date().toISOString();

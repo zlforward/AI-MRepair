@@ -72,6 +72,30 @@ export default function DetectionPage() {
       setProgress(20);
 
       // 调用豆包API检测
+      const requestBodyPreview = {
+        model: import.meta.env.VITE_DOUBAO_MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'video_url',
+                video_url: { url: video.storage_path }
+              },
+              {
+                type: 'text',
+                text: '请检测该视频中的穿帮镜头，并以JSON格式输出结果。'
+              }
+            ]
+          }
+        ],
+        temperature: 0.1,
+        stream: true
+      };
+      setApiLogs(prev => [
+        ...prev,
+        { requestBody: requestBodyPreview, requestTime: new Date().toISOString() }
+      ]);
       const defects = await detectVideoDefects(
         video.storage_path,
         (log) => {
