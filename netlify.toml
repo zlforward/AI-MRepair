@@ -1,0 +1,7 @@
+[build]
+  command = "pnpm install --registry=https://registry.npmjs.org && pnpm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_CONFIG_REGISTRY = "https://registry.npmjs.org/"
